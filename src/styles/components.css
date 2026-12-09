@@ -123,6 +123,7 @@
 }
 .state-body {
    fill: var(--graph-state-fill);
+   fill-opacity: var(--graph-fill-opacity, 1);
    stroke: var(--graph-stroke);
    stroke-width: var(--graph-state-border-width);
    vector-effect: non-scaling-stroke;
@@ -197,6 +198,7 @@
 }
 .graph-note rect {
    @apply fill-surface stroke-border;
+   fill-opacity: var(--graph-fill-opacity, 1);
    stroke-width: 1;
 }
 .graph-note text {
@@ -1501,8 +1503,7 @@
       top: calc(100% + var(--space-1));
       @apply left-0;
       z-index: 50;
-      @apply min-w-menu p-1 bg-surface border border-solid border-border rounded-md;
-      box-shadow: var(--shadow-flyout);
+      @apply min-w-menu p-1 border border-solid border-border rounded-md;
    }
    .menu-entry {
       @apply flex items-center rounded-sm;
@@ -1847,7 +1848,7 @@
    .canvas-tools {
       @apply flex items-center gap-1 absolute;
       z-index: 3;
-      @apply top-3 left-6 p-1 bg-surface border border-solid border-border rounded-md;
+      @apply top-3 left-6 p-1 border border-solid border-border rounded-md;
       box-shadow: var(--shadow-control);
    }
    .canvas-tools .icon-button {
@@ -1951,7 +1952,7 @@
       transform: translate(0, -50%);
    }
    .zoom-control {
-      @apply flex items-center gap-1 absolute bottom-3 right-4 p-1 bg-surface border border-solid border-border rounded-md;
+      @apply flex items-center gap-1 absolute bottom-3 right-4 p-1 border border-solid border-border rounded-md;
       box-shadow: var(--shadow-control);
    }
    .zoom-control > button:not(.icon-button) {
@@ -2125,8 +2126,7 @@
 .popover {
    @apply absolute;
    z-index: 10;
-   @apply p-3 bg-surface border border-solid border-border rounded-md;
-   box-shadow: var(--shadow-flyout);
+   @apply p-3 border border-solid border-border rounded-md;
    max-width: calc(100% - var(--space-4));
    max-height: calc(100% - var(--space-4));
    @apply overflow-auto text-sm;
@@ -2288,8 +2288,20 @@
    outline-offset: var(--focus-offset);
 }
 .select-menu-popover {
-   @apply fixed z-50 min-w-0 p-1 bg-surface border border-solid border-border rounded-md overflow-y-auto;
+   @apply fixed z-50 min-w-0 p-1 border border-solid border-border rounded-md overflow-y-auto;
    max-height: min(50vh, calc(var(--control-height) * 3));
+}
+.canvas-tools,
+.menu-popover,
+.popover,
+.select-menu-popover,
+.zoom-control {
+   background-color: var(--translucent-surface, var(--surface));
+   backdrop-filter: var(--surface-backdrop-filter, none);
+}
+.menu-popover,
+.popover,
+.select-menu-popover {
    box-shadow: var(--shadow-flyout);
 }
 .select-menu-option {

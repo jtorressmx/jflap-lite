@@ -45,6 +45,8 @@ function getSettingsSectionAtPosition(
  * @param props.settings.setTheme - Receives the requested application theme.
  * @param props.settings.accent - Selected accent color.
  * @param props.settings.setAccent - Receives the requested accent color.
+ * @param props.settings.translucentSurfaces - Whether menus and diagram surfaces are translucent.
+ * @param props.settings.setTranslucentSurfaces - Receives the requested translucency setting.
  * @param props.settings.transitionTextScale - Current transition text size multiplier.
  * @param props.settings.setTransitionTextScale - Receives the requested transition text size multiplier.
  * @param props.settings.transitionSpacing - Current transition row gap multiplier.
@@ -114,6 +116,8 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
       setTheme,
       accent,
       setAccent,
+      translucentSurfaces,
+      setTranslucentSurfaces,
       transitionTextScale,
       setTransitionTextScale,
       transitionSpacing,
@@ -316,6 +320,11 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
                               />
                            </FormField>
                         </FormRow>
+                        <Toggle
+                           label="Efectos de transparencia"
+                           checked={translucentSurfaces}
+                           onChange={setTranslucentSurfaces}
+                        />
                      </div>
                      <div className="settings-group">
                         <h3>Diagrama</h3>

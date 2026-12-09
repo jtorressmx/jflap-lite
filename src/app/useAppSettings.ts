@@ -59,6 +59,9 @@ export function useAppSettings() {
    );
    const [theme, setTheme] = useState(readTheme);
    const [accent, setAccent] = useState(() => localStorage.getItem('jflap-lite.accent') || 'blue');
+   const [translucentSurfaces, setTranslucentSurfaces] = useState(
+      uiSettings.translucentFlyouts !== false
+   );
    const [showLabels, setShowLabels] = useState(uiSettings.showLabels !== false);
    const [highlightInitialFinalStates, setHighlightInitialFinalStates] = useState(
       uiSettings.highlightInitialFinalStates !== false
@@ -128,9 +131,11 @@ export function useAppSettings() {
       settingsChanged();
    }, [theme, accent]);
    useEffect(() => {
+      document.documentElement.toggleAttribute('data-opaque-surfaces', !translucentSurfaces);
       localStorage.setItem(
          'jflap-lite.ui.v1',
          JSON.stringify({
+            translucentFlyouts: translucentSurfaces,
             showLabels,
             highlightInitialFinalStates,
             grid,
@@ -145,6 +150,7 @@ export function useAppSettings() {
       );
       settingsChanged();
    }, [
+      translucentSurfaces,
       showLabels,
       highlightInitialFinalStates,
       grid,
@@ -166,6 +172,8 @@ export function useAppSettings() {
       setTheme,
       accent,
       setAccent,
+      translucentSurfaces,
+      setTranslucentSurfaces,
       showLabels,
       setShowLabels,
       highlightInitialFinalStates,

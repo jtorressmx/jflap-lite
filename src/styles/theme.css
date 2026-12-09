@@ -26,6 +26,30 @@
    }
 }
 
+@layer theme {
+   @supports (backdrop-filter: blur(1px)) and
+      (background-color: color-mix(in srgb, white, transparent)) {
+      :root:where(:not([data-opaque-surfaces])) {
+         --translucent-surface: color-mix(in srgb, var(--surface) 88%, transparent);
+         --surface-backdrop-filter: blur(10px);
+      }
+      @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+         :root {
+            --translucent-surface: var(--surface);
+            --surface-backdrop-filter: none;
+         }
+      }
+   }
+   :root:where(:not([data-opaque-surfaces])) {
+      --graph-fill-opacity: 0.88;
+   }
+   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+      :root {
+         --graph-fill-opacity: 1;
+      }
+   }
+}
+
 /* Utilidades de Tailwind conectadas al tema y sus variantes en tiempo de ejecución. */
 @theme inline {
    --color-foreground: var(--text);
