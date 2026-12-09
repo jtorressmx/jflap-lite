@@ -8,6 +8,7 @@ import { RangeSlider } from '@/components/ui/RangeSlider';
 import { SelectMenu } from '@/components/ui/SelectMenu';
 import { Toggle } from '@/components/ui/Toggle';
 import { MAX_ITERATION_LIMIT, normalizeIterationLimit } from '@/domain/simulationLimits';
+import { THEME_OPTIONS } from '@/lib/settings';
 import { TRANSITION_APPEARANCE_RANGES } from '@/lib/transitionAppearance';
 
 /**
@@ -296,11 +297,7 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
                                  id="settings-theme"
                                  label="Tema"
                                  value={theme}
-                                 options={[
-                                    { label: 'Claro', value: 'light' },
-                                    { label: 'Oscuro', value: 'dark' },
-                                    { label: 'Usar tema del sistema', value: 'system' },
-                                 ]}
+                                 options={THEME_OPTIONS}
                                  onChange={setTheme}
                               />
                            </FormField>

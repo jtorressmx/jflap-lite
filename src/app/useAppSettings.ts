@@ -6,8 +6,10 @@ import { normalizeIterationLimit } from '@/domain/simulationLimits';
 import {
    AUTO_SAVE_ON_BLUR_KEY,
    CLEAR_WORKSPACE_ON_EXIT_KEY,
+   readTheme,
    readUiSettings,
    settingsChanged,
+   THEME_KEY,
 } from '@/lib/settings';
 import type { SimulationPosition } from '@/lib/settings';
 import {
@@ -55,7 +57,7 @@ export function useAppSettings() {
    const [iterationLimit, setIterationLimit] = useState(() =>
       normalizeIterationLimit(uiSettings.iterationLimit)
    );
-   const [theme, setTheme] = useState(() => localStorage.getItem('jflap-lite.theme') || 'light');
+   const [theme, setTheme] = useState(readTheme);
    const [accent, setAccent] = useState(() => localStorage.getItem('jflap-lite.accent') || 'blue');
    const [showLabels, setShowLabels] = useState(uiSettings.showLabels !== false);
    const [highlightInitialFinalStates, setHighlightInitialFinalStates] = useState(
@@ -119,7 +121,7 @@ export function useAppSettings() {
       settingsChanged();
    }, [clearWorkspaceOnExit]);
    useEffect(() => {
-      localStorage.setItem('jflap-lite.theme', theme);
+      localStorage.setItem(THEME_KEY, theme);
       localStorage.setItem('jflap-lite.accent', accent);
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.accent = accent;
