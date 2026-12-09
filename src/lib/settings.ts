@@ -8,9 +8,12 @@ export const THEME_OPTIONS = [
 ] as const;
 export type AppTheme = (typeof THEME_OPTIONS)[number]['value'];
 export type SimulationPosition = 'left' | 'right' | 'bottom';
+export const TRANSPARENCY_INTENSITY_KEY = 'jflap-lite.transparency-intensity';
+export const TRANSPARENCY_INTENSITY = { min: 0, max: 100, step: 5, defaultValue: 50 } as const;
 const keys = [
    AUTO_SAVE_ON_BLUR_KEY,
    CLEAR_WORKSPACE_ON_EXIT_KEY,
+   TRANSPARENCY_INTENSITY_KEY,
    'jflap-lite.preferences.v1',
    THEME_KEY,
    'jflap-lite.accent',
@@ -30,6 +33,19 @@ export function readTheme(): AppTheme {
    return THEME_OPTIONS.find((option) => option.value === value)?.value ?? 'light';
 }
 
+/**
+ * Reads the local transparency intensity without inputs.
+ * @returns A supported intensity or the default value.
+ */
+export function readTransparencyIntensity(): number {
+   const { min, max, step, defaultValue } = TRANSPARENCY_INTENSITY;
+   const storedValue = localStorage.getItem(TRANSPARENCY_INTENSITY_KEY);
+   const value = storedValue?.trim() ? Number(storedValue) : defaultValue;
+   if (!Number.isFinite(value)) return defaultValue;
+   const clampedValue = Math.max(min, Math.min(max, value));
+   return Math.round(clampedValue / step) * step;
+}
+
 export function storedSettings(): Record<string, string> {
    return Object.fromEntries(
       keys.flatMap((key) => {
@@ -38,9 +54,15 @@ export function storedSettings(): Record<string, string> {
       })
    );
 }
+/**
+ * Restores available workspace settings, preserving local transparency intensity when present.
+ * @param settings - Serialized workspace preferences.
+ * @returns No value.
+ */
 export function restoreSettings(settings: unknown) {
    if (!settings || typeof settings !== 'object') return;
    for (const key of keys) {
+      if (key === TRANSPARENCY_INTENSITY_KEY && localStorage.getItem(key) !== null) continue;
       const value = (settings as Record<string, unknown>)[key];
       if (typeof value === 'string') localStorage.setItem(key, value);
    }

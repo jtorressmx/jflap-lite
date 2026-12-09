@@ -8,7 +8,7 @@ import { RangeSlider } from '@/components/ui/RangeSlider';
 import { SelectMenu } from '@/components/ui/SelectMenu';
 import { Toggle } from '@/components/ui/Toggle';
 import { MAX_ITERATION_LIMIT, normalizeIterationLimit } from '@/domain/simulationLimits';
-import { THEME_OPTIONS } from '@/lib/settings';
+import { THEME_OPTIONS, TRANSPARENCY_INTENSITY } from '@/lib/settings';
 import { TRANSITION_APPEARANCE_RANGES } from '@/lib/transitionAppearance';
 
 /**
@@ -47,6 +47,8 @@ function getSettingsSectionAtPosition(
  * @param props.settings.setAccent - Receives the requested accent color.
  * @param props.settings.translucentSurfaces - Whether menus and diagram surfaces are translucent.
  * @param props.settings.setTranslucentSurfaces - Receives the requested translucency setting.
+ * @param props.settings.transparencyIntensity - Selected transparency intensity.
+ * @param props.settings.setTransparencyIntensity - Receives the requested intensity.
  * @param props.settings.transitionTextScale - Current transition text size multiplier.
  * @param props.settings.setTransitionTextScale - Receives the requested transition text size multiplier.
  * @param props.settings.transitionSpacing - Current transition row gap multiplier.
@@ -118,6 +120,8 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
       setAccent,
       translucentSurfaces,
       setTranslucentSurfaces,
+      transparencyIntensity,
+      setTransparencyIntensity,
       transitionTextScale,
       setTransitionTextScale,
       transitionSpacing,
@@ -324,6 +328,17 @@ export function SettingsPage({ settings }: { settings: AppSettings }) {
                            label="Efectos de transparencia"
                            checked={translucentSurfaces}
                            onChange={setTranslucentSurfaces}
+                        />
+                        <RangeSlider
+                           id="settings-transparency-intensity"
+                           label="Intensidad de la transparencia"
+                           min={TRANSPARENCY_INTENSITY.min}
+                           max={TRANSPARENCY_INTENSITY.max}
+                           step={TRANSPARENCY_INTENSITY.step}
+                           disabled={!translucentSurfaces}
+                           value={transparencyIntensity}
+                           formatValue={(value) => `${value} %`}
+                           onChange={setTransparencyIntensity}
                         />
                      </div>
                      <div className="settings-group">

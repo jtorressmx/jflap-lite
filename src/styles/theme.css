@@ -27,24 +27,25 @@
 }
 
 @layer theme {
+   :root:where(:not([data-opaque-surfaces])) {
+      --surface-opacity: calc(1 - var(--transparency-intensity, 0.5) * 0.24);
+      --graph-fill-opacity: var(--surface-opacity);
+   }
    @supports (backdrop-filter: blur(1px)) and
       (background-color: color-mix(in srgb, white, transparent)) {
       :root:where(:not([data-opaque-surfaces])) {
-         --translucent-surface: color-mix(in srgb, var(--surface) 88%, transparent);
-         --surface-backdrop-filter: blur(10px);
+         --translucent-surface: color-mix(
+            in srgb,
+            var(--surface) calc(var(--surface-opacity) * 100%),
+            transparent
+         );
+         --surface-backdrop-filter: blur(calc(var(--transparency-intensity, 0.5) * 20px));
       }
-      @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-         :root {
-            --translucent-surface: var(--surface);
-            --surface-backdrop-filter: none;
-         }
-      }
-   }
-   :root:where(:not([data-opaque-surfaces])) {
-      --graph-fill-opacity: 0.88;
    }
    @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
       :root {
+         --translucent-surface: var(--surface);
+         --surface-backdrop-filter: none;
          --graph-fill-opacity: 1;
       }
    }

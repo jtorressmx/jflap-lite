@@ -9,6 +9,7 @@ type RangeSliderProps = {
    min: number;
    max: number;
    step?: number;
+   disabled?: boolean;
    value: number;
    formatValue: (value: number) => string;
    onChange: (value: number) => void;
@@ -22,6 +23,7 @@ type RangeSliderProps = {
  * @param props.min - Lowest selectable value.
  * @param props.max - Highest selectable value.
  * @param [props.step] - Allowed increment between values.
+ * @param [props.disabled=false] - Whether the user is prevented from changing the value.
  * @param props.value - Current range value.
  * @param props.formatValue - Formats the value shown beside the label and read by assistive technology.
  * @param props.onChange - Receives the next numeric value.
@@ -33,6 +35,7 @@ export function RangeSlider({
    min,
    max,
    step,
+   disabled = false,
    value,
    formatValue,
    onChange,
@@ -54,6 +57,7 @@ export function RangeSlider({
             min={min}
             max={max}
             step={step}
+            disabled={disabled}
             value={value}
             aria-valuetext={displayValue}
             style={{ '--range-progress': `${progress}%` } as CSSProperties}

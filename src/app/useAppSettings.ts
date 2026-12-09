@@ -7,9 +7,12 @@ import {
    AUTO_SAVE_ON_BLUR_KEY,
    CLEAR_WORKSPACE_ON_EXIT_KEY,
    readTheme,
+   readTransparencyIntensity,
    readUiSettings,
    settingsChanged,
    THEME_KEY,
+   TRANSPARENCY_INTENSITY,
+   TRANSPARENCY_INTENSITY_KEY,
 } from '@/lib/settings';
 import type { SimulationPosition } from '@/lib/settings';
 import {
@@ -62,6 +65,7 @@ export function useAppSettings() {
    const [translucentSurfaces, setTranslucentSurfaces] = useState(
       uiSettings.translucentFlyouts !== false
    );
+   const [transparencyIntensity, setTransparencyIntensity] = useState(readTransparencyIntensity);
    const [showLabels, setShowLabels] = useState(uiSettings.showLabels !== false);
    const [highlightInitialFinalStates, setHighlightInitialFinalStates] = useState(
       uiSettings.highlightInitialFinalStates !== false
@@ -131,7 +135,17 @@ export function useAppSettings() {
       settingsChanged();
    }, [theme, accent]);
    useEffect(() => {
-      document.documentElement.toggleAttribute('data-opaque-surfaces', !translucentSurfaces);
+      const root = document.documentElement;
+      const { min, max } = TRANSPARENCY_INTENSITY;
+      root.toggleAttribute(
+         'data-opaque-surfaces',
+         !translucentSurfaces || transparencyIntensity === min
+      );
+      root.style.setProperty(
+         '--transparency-intensity',
+         String((transparencyIntensity - min) / (max - min))
+      );
+      localStorage.setItem(TRANSPARENCY_INTENSITY_KEY, String(transparencyIntensity));
       localStorage.setItem(
          'jflap-lite.ui.v1',
          JSON.stringify({
@@ -151,6 +165,7 @@ export function useAppSettings() {
       settingsChanged();
    }, [
       translucentSurfaces,
+      transparencyIntensity,
       showLabels,
       highlightInitialFinalStates,
       grid,
@@ -174,6 +189,8 @@ export function useAppSettings() {
       setAccent,
       translucentSurfaces,
       setTranslucentSurfaces,
+      transparencyIntensity,
+      setTransparencyIntensity,
       showLabels,
       setShowLabels,
       highlightInitialFinalStates,
