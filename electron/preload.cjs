@@ -8,6 +8,13 @@ function subscribe(channel, callback) {
    return () => ipcRenderer.removeListener(channel, listener);
 }
 
+ipcRenderer.on('desktop:window-fullscreen', (_event, fullScreen) => {
+   globalThis.document.documentElement.toggleAttribute(
+      'data-window-fullscreen',
+      fullScreen === true
+   );
+});
+
 // Keep every channel explicit: the renderer receives neither ipcRenderer nor Node.
 contextBridge.exposeInMainWorld(
    'desktop',

@@ -4,7 +4,7 @@ import type { Notify } from '@/app/types';
 
 type DesktopCommands = Record<DesktopCommand, () => void | Promise<unknown>>;
 /**
- * Subscribes native commands once and synchronizes the native dirty-document indicator.
+ * Subscribes native commands and synchronizes the window title and dirty-document indicator.
  * @param options - Native integration dependencies.
  * @param options.commands - Action for each supported native command.
  * @param options.name - Window document name, empty on the home page.
@@ -44,6 +44,7 @@ export function useDesktopCommands({
       []
    );
    useEffect(() => {
+      let current = true;
       void window.desktop
          .setDocumentState({
             name,
@@ -52,6 +53,14 @@ export function useDesktopCommands({
             autoSaveOnBlur,
             clearWorkspaceOnExit,
          })
+         .then((title) => {
+            if (!current || typeof title !== 'string') return;
+            const titleLabel = document.getElementById('window-title');
+            if (titleLabel) titleLabel.textContent = title;
+         })
          .catch(() => notify('No se pudo actualizar el estado de la ventana.'));
+      return () => {
+         current = false;
+      };
    }, [name, dirtyCount, autoSaveOnBlur, clearWorkspaceOnExit, notify]);
 }

@@ -5,6 +5,37 @@
 
 @source "./";
 
+@layer components {
+   :root {
+      --window-titlebar-height: env(titlebar-area-height, 0px);
+   }
+   :root[data-window-fullscreen] {
+      --window-titlebar-height: 0px;
+   }
+   body {
+      padding-block-start: var(--window-titlebar-height);
+   }
+   .window-titlebar {
+      @apply block absolute inset-x-0 top-0 overflow-hidden text-sm;
+      height: var(--window-titlebar-height);
+      color-scheme: light dark;
+      background-color: Canvas;
+      color: CanvasText;
+   }
+   .window-titlebar-drag-region {
+      @apply absolute top-0 flex h-full items-center gap-2 px-2;
+      left: env(titlebar-area-x, 0px);
+      width: env(titlebar-area-width, 0px);
+      app-region: drag;
+   }
+   .window-titlebar img {
+      @apply size-icon shrink-0;
+   }
+   .window-titlebar span {
+      @apply truncate;
+   }
+}
+
 /* Se conserva la base actual: Preflight cambiaría los controles, SVG y diálogos. */
 @layer base {
    *,

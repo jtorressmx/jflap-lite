@@ -131,7 +131,7 @@ declare global {
          dirtyCount?: number;
          autoSaveOnBlur?: boolean;
          clearWorkspaceOnExit?: boolean;
-      }): Promise<void>;
+      }): Promise<string | void>;
       completeClose(result: { saved: boolean }): Promise<boolean>;
       readWorkspace(): Promise<string | null>;
       writeWorkspace(content: string): Promise<void>;

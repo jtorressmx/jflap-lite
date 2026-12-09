@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require('electron');
 
 const policy = require('#electron/policy');
 const { createFolderWorkspaces } = require('#electron/folder-workspaces');
@@ -728,7 +728,7 @@ function registerBridge() {
     * @param state.dirtyCount - Number of changed documents.
     * @param state.autoSaveOnBlur - Whether changed documents save when the app loses focus.
     * @param state.clearWorkspaceOnExit - Whether open documents clear on application exit.
-    * @returns {void} No value.
+    * @returns {string} The current native window title.
     */
    handle('desktop:document-state', (state) => {
       const count =
@@ -750,12 +750,12 @@ function registerBridge() {
                ? state.clearWorkspaceOnExit
                : documentState.clearWorkspaceOnExit,
       };
-      mainWindow.setTitle(
-         documentState.name
-            ? `${documentState.dirty ? '● ' : ''}${documentState.name} — JFLAP Lite`
-            : 'JFLAP Lite'
-      );
+      const title = documentState.name
+         ? `${documentState.dirty ? '● ' : ''}${documentState.name} — JFLAP Lite`
+         : 'JFLAP Lite';
+      mainWindow.setTitle(title);
       mainWindow.setDocumentEdited(documentState.dirty);
+      return title;
    });
    /**
     * Completes a native close after the renderer confirms its save decision.
@@ -795,6 +795,18 @@ function registerBridge() {
    handle('desktop:write-workspace', writeWorkspace);
 }
 
+/**
+ * Returns the caption symbol color for the system color scheme, without inputs.
+ * @returns {string} The color of the Windows window controls.
+ */
+function windowControlSymbolColor() {
+   return nativeTheme.shouldUseDarkColors ? '#ffffff' : '#000000';
+}
+
+/**
+ * Creates the main desktop window without inputs.
+ * @returns {Promise<void>} Resolves after the renderer has loaded.
+ */
 async function createWindow() {
    rendererReady = false;
    const icon = path.join(
@@ -812,7 +824,17 @@ async function createWindow() {
       show: false,
       ...(existsSync(icon) ? { icon } : {}),
       backgroundColor: '#f3f3f3',
-      ...(process.platform === 'win32' ? { backgroundMaterial: 'mica' } : {}),
+      ...(process.platform === 'win32'
+         ? {
+              backgroundMaterial: 'mica',
+              titleBarStyle: 'hidden',
+              titleBarOverlay: {
+                 height: 36,
+                 color: '#00000000',
+                 symbolColor: windowControlSymbolColor(),
+              },
+           }
+         : {}),
       webPreferences: {
          preload: path.join(__dirname, 'preload.cjs'),
          contextIsolation: true,
@@ -822,6 +844,22 @@ async function createWindow() {
          spellcheck: false,
       },
    });
+   if (process.platform === 'win32') {
+      const window = mainWindow;
+      /** Updates caption contrast after a system theme change. Takes no input. @returns {void} No value. */
+      const updateControlColor = () => {
+         window.setTitleBarOverlay({ symbolColor: windowControlSymbolColor() });
+      };
+      /** Publishes the current full-screen state without inputs. @returns {void} No value. */
+      const updateFullScreen = () => {
+         window.webContents.send('desktop:window-fullscreen', window.isFullScreen());
+      };
+      nativeTheme.on('updated', updateControlColor);
+      window.once('closed', () => nativeTheme.off('updated', updateControlColor));
+      window.on('enter-full-screen', updateFullScreen);
+      window.on('leave-full-screen', updateFullScreen);
+      window.webContents.on('dom-ready', updateFullScreen);
+   }
    mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) =>
       callback(false)
    );
