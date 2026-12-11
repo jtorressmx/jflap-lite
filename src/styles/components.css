@@ -1861,6 +1861,7 @@
    .menubar .icon-button[data-tooltip],
    .zoom-control .icon-button[data-tooltip],
    .simulation-panel .icon-button[data-tooltip],
+   .popover [data-tooltip],
    .folder-workspace-heading .icon-button[data-tooltip] {
       @apply relative;
    }
@@ -1877,6 +1878,7 @@
    .menubar .icon-button[data-tooltip]::after,
    .zoom-control .icon-button[data-tooltip]::after,
    .simulation-panel .icon-button[data-tooltip]::after,
+   .popover [data-tooltip]::after,
    .folder-workspace-heading .icon-button[data-tooltip]::after {
       @apply absolute;
       left: 50%;
@@ -1924,6 +1926,21 @@
       @apply bottom-auto;
       transform: translate(-50%, 0);
    }
+   .popover [data-tooltip]::after {
+      content: attr(data-tooltip) / '';
+      right: 0;
+      left: auto;
+      bottom: calc(100% + var(--space-2));
+      transform: translateY(var(--space-1));
+   }
+   .popover :is(.popover-heading, .transition-multiple-heading) [data-tooltip]::after {
+      top: calc(100% + var(--space-2));
+      @apply bottom-auto;
+   }
+   .state-flags label[data-tooltip]::after {
+      right: auto;
+      left: 0;
+   }
    .canvas-tools .icon-button[data-tooltip]:hover::after,
    .commandbar .icon-button[data-tooltip]:hover::after,
    .commandbar .icon-button[data-tooltip]:focus-visible::after,
@@ -1941,6 +1958,12 @@
    .folder-workspace-heading .icon-button[data-tooltip]:hover::after,
    .folder-workspace-heading .icon-button[data-tooltip]:focus-visible::after {
       transform: translate(-50%, 0);
+      opacity: 1;
+      @apply visible;
+      transition-delay: 0s;
+   }
+   .popover [data-tooltip]:is(:hover, :focus-visible, :has(> :focus-visible))::after {
+      transform: translateY(0);
       opacity: 1;
       @apply visible;
       transition-delay: 0s;

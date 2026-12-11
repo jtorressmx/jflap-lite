@@ -46,7 +46,7 @@ export function StateProperties({
       >
          <PopoverHeading>
             <strong>{state.name}</strong>
-            <IconButton label="Cerrar propiedades" onClick={onClose}>
+            <IconButton label="Cerrar propiedades del estado" tooltip onClick={onClose}>
                <FiX />
             </IconButton>
          </PopoverHeading>
@@ -66,7 +66,7 @@ export function StateProperties({
             onBlur={save}
          />
          <div className="state-flags">
-            <label>
+            <label data-tooltip={state.initial ? 'Quitar estado inicial' : 'Marcar como inicial'}>
                <input
                   type="checkbox"
                   checked={state.initial}
@@ -81,7 +81,7 @@ export function StateProperties({
                />{' '}
                Inicial
             </label>
-            <label>
+            <label data-tooltip={state.final ? 'Quitar estado final' : 'Marcar como final'}>
                <input
                   type="checkbox"
                   checked={state.final}
@@ -96,7 +96,7 @@ export function StateProperties({
                />{' '}
                Final
             </label>
-            <IconButton label="Eliminar estado" onClick={onDelete}>
+            <IconButton label="Eliminar estado" tooltip onClick={onDelete}>
                <FiTrash2 />
             </IconButton>
          </div>
