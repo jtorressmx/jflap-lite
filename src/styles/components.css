@@ -31,6 +31,19 @@
 .graph-tool-delete .graph-canvas {
    @apply cursor-not-allowed;
 }
+.graph-editor.is-picking-destination .graph-canvas {
+   @apply cursor-crosshair;
+}
+.graph-editor.is-picking-destination .graph-state {
+   @apply cursor-pointer;
+}
+.graph-destination-prompt {
+   @apply absolute bottom-3 left-4 z-10 flex items-center gap-2 rounded-md border border-solid border-border py-1 pl-3 pr-1 text-sm;
+   max-width: calc(100% - var(--space-8));
+   background-color: var(--translucent-surface, var(--surface));
+   backdrop-filter: var(--surface-backdrop-filter, none);
+   box-shadow: var(--shadow-flyout);
+}
 .graph-editor.is-panning .graph-canvas,
 .graph-editor.is-panning .graph-state,
 .graph-editor.is-panning .graph-note {
@@ -2203,7 +2216,7 @@
 .transition-expression {
    @apply flex items-center gap-1 font-mono;
 }
-.transition-expression input {
+.transition-expression input:not([type='checkbox']) {
    @apply min-w-0 flex-1 w-transition-input py-1 px-2;
 }
 .transition-finite-field {

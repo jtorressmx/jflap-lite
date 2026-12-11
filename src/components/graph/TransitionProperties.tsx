@@ -7,12 +7,15 @@ import {
    FiArrowRight,
    FiCheck,
    FiCircle,
+   FiCopy,
+   FiCornerUpRight,
    FiList,
    FiMinus,
    FiPlus,
    FiTrash2,
    FiX,
    LuGripVertical,
+   LuRoute,
 } from '@/components/icons';
 import { Button } from '@/components/ui/Button';
 import { CharacterInput } from '@/components/ui/CharacterInput';
@@ -20,11 +23,12 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PopoverHeading } from '@/components/ui/PopoverHeading';
 import { UnsavedChangesDialog } from '@/components/ui/UnsavedChangesDialog';
 import { transitionLabels } from '@/domain/finite/transitionInput';
+import type { TransitionRuleOperation } from '@/domain/graphEditing';
 import type { Machine, Preferences } from '@/domain/model';
 import { machineKind } from '@/domain/model';
 import { normalizeRead, normalizeWrite, validateTransition } from '@/domain/turing';
 type Transition = Machine['transitions'][number];
-export type TransitionEditorHandle = { requestClose: () => void };
+export type TransitionEditorHandle = { requestClose: () => void; hasUnsavedChanges: boolean };
 type TransitionDraft = {
    key: string;
    id?: string;
@@ -98,9 +102,11 @@ function MovementControl({
  * @param [props.transition] - Existing transition; omit it to create a new transition.
  * @param [props.from] - Source state identifier, required when creating a transition.
  * @param [props.to] - Destination state identifier, required when creating a transition.
- * @param props.onSave - Receives the ordered Turing rule group or edited finite transitions, and an optional repeat flag.
+ * @param [props.destination] - Destination state and operation to apply when saving the draft.
+ * @param props.onSave - Receives edited rules and an optional repeat flag, returning an error when the save is rejected.
  * @param [props.onDelete] - Requests deleting the item; receives no arguments.
  * @param [props.onStraighten] - Requests removing transition curvature when provided; receives no arguments.
+ * @param [props.onPickDestination] - Starts destination selection for the given rules and operation.
  * @param props.onClose - Requests closing the component; receives no arguments.
  * @returns The transition rule form.
  */
@@ -111,9 +117,11 @@ export function TransitionProperties({
    transition,
    from,
    to,
+   destination: pickedDestination,
    onSave,
    onDelete,
    onStraighten,
+   onPickDestination,
    onClose,
 }: {
    ref?: Ref<TransitionEditorHandle>;
@@ -122,14 +130,17 @@ export function TransitionProperties({
    transition?: Transition;
    from?: string;
    to?: string;
-   onSave: (t: Transition[], repeat?: boolean) => void;
+   destination?: { stateId: string; operation: TransitionRuleOperation };
+   onSave: (t: Transition[], repeat?: boolean) => string | void;
    onDelete?: () => void;
    onStraighten?: () => void;
+   onPickDestination?: (ruleIds: readonly string[], operation: TransitionRuleOperation) => void;
    onClose: () => void;
 }) {
    const finite = machineKind(machine) === 'fa';
    const a = transition?.from ?? from!,
       b = transition?.to ?? to!;
+   const destination = pickedDestination?.operation === 'move' ? pickedDestination.stateId : b;
    const [initialRules] = useState<TransitionDraft[]>(() => {
       if (finite) return [createDraft(transition)];
       const existing = machine.transitions
@@ -143,6 +154,10 @@ export function TransitionProperties({
    );
    const [finiteRead, setFiniteRead] = useState(transition?.read ?? '');
    const [multipleRules, setMultipleRules] = useState(false);
+   const [selection, setSelection] = useState<{
+      operation: TransitionRuleOperation;
+      ruleIds: ReadonlySet<string>;
+   } | null>(null);
    const [error, setError] = useState('');
    const [confirmClose, setConfirmClose] = useState(false);
    const draggedRule = useRef<string | null>(null);
@@ -156,17 +171,20 @@ export function TransitionProperties({
    const read = finite ? finiteRead : compactRule.read;
    const { write, move } = compactRule;
    const existingIds = new Set(initialRules.flatMap((rule) => (rule.id ? [rule.id] : [])));
-   const dirty = finite
+   const rulesChanged = finite
       ? finiteRead !== (transition?.read ?? '')
       : JSON.stringify(rules) !== JSON.stringify(initialRules);
+   const dirty = Boolean(pickedDestination) || rulesChanged;
+   const allRulesSelected = selection?.ruleIds.size === rules.length;
    /** Requests dismissal without losing an edited draft.
     * @returns No value.
     */
    function requestClose() {
-      if (dirty) setConfirmClose(true);
+      if (selection) setSelection(null);
+      else if (dirty) setConfirmClose(true);
       else onClose();
    }
-   useImperativeHandle(ref, () => ({ requestClose }));
+   useImperativeHandle(ref, () => ({ requestClose, hasUnsavedChanges: dirty }));
    const hasCurvature = machine.transitions.some(
       (item) => item.from === a && item.to === b && item.control
    );
@@ -257,7 +275,49 @@ export function TransitionProperties({
     */
    function showMultipleRules() {
       setMultipleRules((current) => !current);
+      setSelection(null);
       setError('');
+   }
+   /** Toggles rule selection or changes its operation while retaining the marked rules.
+    * @param operation - Whether to move or copy the selected rules.
+    * @returns No value.
+    */
+   function toggleRuleSelection(operation: TransitionRuleOperation): void {
+      setError('');
+      setSelection((current) =>
+         current?.operation === operation
+            ? null
+            : { operation, ruleIds: current?.ruleIds ?? new Set() }
+      );
+   }
+   /**
+    * Changes whether a draft rule is selected for a transfer.
+    * @param key - Stable identifier of the draft rule.
+    * @param checked - Whether to include the rule.
+    * @returns No value.
+    */
+   function selectRule(key: string, checked: boolean): void {
+      setSelection((current) => {
+         if (!current) return current;
+         const ruleIds = new Set(current.ruleIds);
+         if (checked) ruleIds.add(key);
+         else ruleIds.delete(key);
+         return { ...current, ruleIds };
+      });
+   }
+   /**
+    * Starts choosing a destination for selected rules on the canvas.
+    * @param operation - Whether to move or duplicate the rules.
+    * @param ruleIds - Identifiers of the selected rules.
+    * @returns No value.
+    */
+   function pickRuleDestination(
+      operation: TransitionRuleOperation,
+      ruleIds: readonly string[]
+   ): void {
+      setError('');
+      setSelection(null);
+      onPickDestination?.(ruleIds, operation);
    }
    /** Appends an empty rule to the current draft.
     * @returns No value.
@@ -277,11 +337,26 @@ export function TransitionProperties({
       if (rules[index].key === compactKey) setCompactKey(next[0].key);
       setError('');
    }
+   /** Applies the validated draft and displays any save error.
+    * @param updates - Ordered rules for the current arrow, or an empty list when unchanged.
+    * @param repeat - Requests another finite transition after saving.
+    * @returns Whether the draft was saved.
+    */
+   function applyDraft(updates: Transition[], repeat: boolean): boolean {
+      const issue = onSave(updates, repeat);
+      if (issue) setError(issue);
+      return !issue;
+   }
+
    /** Validates and saves the complete edited rule group.
     * @param repeat - Requests another finite transition after saving.
     * @returns No value.
     */
    function save(repeat = false) {
+      if (pickedDestination && !rulesChanged) {
+         applyDraft([], repeat);
+         return;
+      }
       if (finite) {
          try {
             const labels = transitionLabels(read);
@@ -302,12 +377,11 @@ export function TransitionProperties({
                   write: '',
                   move: 'R',
                }));
-            if (!additions.length) {
+            if (!additions.length || (pickedDestination && additions.length !== labels.length)) {
                setError('Esta transición ya existe.');
                return;
             }
-            onSave(additions, repeat);
-            if (repeat) {
+            if (applyDraft(additions, repeat) && repeat) {
                setFiniteRead('');
                setError('');
             }
@@ -316,21 +390,36 @@ export function TransitionProperties({
          }
          return;
       }
-      const updates = rules.map((rule): Transition => ({
-         ...machine.transitions.find((item) => item.id === rule.id),
-         id: rule.id ?? crypto.randomUUID(),
+      const updates = validateTuringDraft(rules);
+      if (updates) applyDraft(updates, repeat);
+   }
+
+   /**
+    * Validates an ordered Turing draft before it replaces the existing rules.
+    * @param draft - Rules to validate.
+    * @returns Normalized transitions, or null when the draft is invalid.
+    */
+   function validateTuringDraft(draft: TransitionDraft[]): Transition[] | null {
+      const origin = machine.transitions.filter((item) => item.from === a && item.to === b);
+      const originById = new Map(origin.map((item) => [item.id, item]));
+      const otherRules = origin.filter((rule) => !existingIds.has(rule.id));
+      const updates = draft.map((rule, index): Transition => ({
+         ...(rule.id ? originById.get(rule.id) : undefined),
+         id: rule.key,
          from: a,
          to: b,
          read: normalizeRead(rule.read),
          write: normalizeWrite(rule.write),
          move: rule.move,
+         ...(index === 0 ? { control: origin[0]?.control } : {}),
       }));
       const signatures = new Set<string>();
       for (const [index, updated] of updates.entries()) {
+         const location = `Regla ${index + 1}`;
          const issue = validateTransition(updated, preferences);
          if (issue) {
-            setError(`Regla ${index + 1}: ${issue}`);
-            return;
+            setError(`${location}. ${issue}`);
+            return null;
          }
          const signature = JSON.stringify([
             updated.from,
@@ -340,38 +429,35 @@ export function TransitionProperties({
             updated.move,
          ]);
          if (signatures.has(signature)) {
-            setError(`La regla ${index + 1} está repetida en la tabla.`);
-            return;
+            setError(`${location}. Esta regla está repetida.`);
+            return null;
          }
          if (
-            machine.transitions.some(
+            otherRules.some(
                (existing) =>
-                  !existingIds.has(existing.id) &&
-                  existing.from === updated.from &&
-                  existing.to === updated.to &&
                   existing.read === updated.read &&
                   existing.write === updated.write &&
                   existing.move === updated.move
             )
          ) {
-            setError(`La regla ${index + 1} ya existe.`);
-            return;
+            setError(`${location}. Esta regla ya existe.`);
+            return null;
          }
          signatures.add(signature);
       }
-      onSave(updates, repeat);
+      return updates;
    }
    return (
       <form
          onKeyDown={(event) => {
-            if (finite && event.key === 'Enter' && event.shiftKey) {
+            if (!event.defaultPrevented && finite && event.key === 'Enter' && event.shiftKey) {
                event.preventDefault();
                save(true);
             }
          }}
          onSubmit={(event) => {
             event.preventDefault();
-            save();
+            if (!selection) save();
          }}
       >
          <PopoverHeading
@@ -384,7 +470,7 @@ export function TransitionProperties({
                </span>
                <FiArrowRight aria-hidden="true" />
                <span className="transition-endpoint">
-                  {machine.states.find((s) => s.id === b)?.name}
+                  {machine.states.find((s) => s.id === destination)?.name}
                </span>
             </span>
             <div className="popover-heading-actions">
@@ -392,16 +478,41 @@ export function TransitionProperties({
                   <IconButton
                      label={multipleRules ? 'Mostrar una regla' : 'Mostrar varias reglas'}
                      active={multipleRules}
+                     tooltip
                      onClick={showMultipleRules}
                   >
                      <FiList />
                   </IconButton>
                )}
-               <IconButton label="Cerrar transición" onClick={requestClose}>
+               {!multipleRules && onPickDestination && compactRule.id && (
+                  <>
+                     <IconButton
+                        label="Mover esta regla"
+                        tooltip
+                        onClick={() => pickRuleDestination('move', [compactRule.key])}
+                     >
+                        <FiCornerUpRight />
+                     </IconButton>
+                     <IconButton
+                        label="Copiar esta regla a otro estado"
+                        tooltip
+                        onClick={() => pickRuleDestination('duplicate', [compactRule.key])}
+                     >
+                        <FiCopy />
+                     </IconButton>
+                  </>
+               )}
+               <IconButton label="Cerrar transición" tooltip onClick={requestClose}>
                   <FiX />
                </IconButton>
             </div>
          </PopoverHeading>
+         {pickedDestination?.operation === 'duplicate' && (
+            <p className="field-hint">
+               Al guardar, se copiarán las reglas seleccionadas en{' '}
+               {machine.states.find((state) => state.id === pickedDestination.stateId)?.name}.
+            </p>
+         )}
          {!multipleRules ? (
             <>
                <div className="transition-expression">
@@ -436,7 +547,7 @@ export function TransitionProperties({
                   )}
                   <IconButton
                      label={saveLabel}
-                     className={finite ? undefined : saveClassName}
+                     className={finite && !pickedDestination ? undefined : saveClassName}
                      onClick={() => save()}
                   >
                      <FiCheck />
@@ -462,10 +573,57 @@ export function TransitionProperties({
             <>
                <div className="transition-multiple-heading">
                   <strong>Reglas</strong>
-                  <Button variant="subtle" onClick={addRule}>
-                     <FiPlus />
-                     Agregar fila
-                  </Button>
+                  <div className="popover-heading-actions">
+                     {onPickDestination && (
+                        <>
+                           <IconButton
+                              label="Copiar reglas a otro estado"
+                              active={selection?.operation === 'duplicate'}
+                              tooltip
+                              onClick={() => toggleRuleSelection('duplicate')}
+                           >
+                              <FiCopy />
+                           </IconButton>
+                           <IconButton
+                              label="Mover reglas a otro estado"
+                              active={selection?.operation === 'move'}
+                              tooltip
+                              onClick={() => toggleRuleSelection('move')}
+                           >
+                              <LuRoute />
+                           </IconButton>
+                        </>
+                     )}
+                     {selection ? (
+                        <Button
+                           variant="subtle"
+                           data-tooltip={
+                              allRulesSelected
+                                 ? 'Deseleccionar todas las reglas'
+                                 : 'Seleccionar todas las reglas'
+                           }
+                           onClick={() =>
+                              setSelection({
+                                 ...selection,
+                                 ruleIds: allRulesSelected
+                                    ? new Set()
+                                    : new Set(rules.map((rule) => rule.key)),
+                              })
+                           }
+                        >
+                           {allRulesSelected ? 'Deseleccionar todas' : 'Seleccionar todas'}
+                        </Button>
+                     ) : (
+                        <Button
+                           variant="subtle"
+                           data-tooltip="Agregar una regla a esta flecha"
+                           onClick={addRule}
+                        >
+                           <FiPlus />
+                           Agregar fila
+                        </Button>
+                     )}
+                  </div>
                </div>
                <div
                   className="transition-rules-scroll"
@@ -506,38 +664,84 @@ export function TransitionProperties({
                            allowStay={preferences.allowStay}
                            onChange={(value) => changeRule(index, { move: value })}
                         />
-                        <IconButton
-                           label={`Reordenar regla ${index + 1}`}
-                           className="rule-drag-handle"
-                           aria-keyshortcuts="ArrowUp ArrowDown"
-                           disabled={rules.length === 1}
-                           draggable={rules.length > 1}
-                           onDragStart={(event) => startRuleDrag(event, rule.key)}
-                           onDragEnd={finishRuleDrag}
-                           onKeyDown={(event) => handleReorderKeyDown(event, rule.key)}
-                        >
-                           <LuGripVertical />
-                        </IconButton>
-                        <IconButton
-                           label={`Eliminar regla ${index + 1}`}
-                           disabled={rules.length === 1}
-                           onClick={() => removeRule(index)}
-                        >
-                           <FiX />
-                        </IconButton>
+                        {selection ? (
+                           <input
+                              type="checkbox"
+                              className="m-0 size-icon shrink-0 cursor-pointer accent-accent"
+                              aria-label={`Seleccionar regla ${index + 1}`}
+                              checked={selection.ruleIds.has(rule.key)}
+                              onChange={(event) => selectRule(rule.key, event.target.checked)}
+                           />
+                        ) : (
+                           <>
+                              <IconButton
+                                 label={`Reordenar regla ${index + 1}`}
+                                 className="rule-drag-handle"
+                                 aria-keyshortcuts="ArrowUp ArrowDown"
+                                 disabled={rules.length === 1}
+                                 draggable={rules.length > 1}
+                                 onDragStart={(event) => startRuleDrag(event, rule.key)}
+                                 onDragEnd={finishRuleDrag}
+                                 onKeyDown={(event) => handleReorderKeyDown(event, rule.key)}
+                              >
+                                 <LuGripVertical />
+                              </IconButton>
+                              <IconButton
+                                 label={`Eliminar regla ${index + 1}`}
+                                 disabled={rules.length === 1}
+                                 onClick={() => removeRule(index)}
+                              >
+                                 <FiX />
+                              </IconButton>
+                           </>
+                        )}
                      </div>
                   ))}
                </div>
                <div className="transition-multiple-actions">
-                  {hasCurvature && onStraighten && (
-                     <Button variant="subtle" className="mr-auto" onClick={onStraighten}>
-                        <FiMinus />
-                        Quitar curvatura
-                     </Button>
+                  {selection ? (
+                     <>
+                        <Button
+                           variant="subtle"
+                           data-tooltip="Cancelar selección de reglas"
+                           onClick={() => setSelection(null)}
+                        >
+                           Cancelar
+                        </Button>
+                        <Button
+                           variant="primary"
+                           data-tooltip={
+                              selection.operation === 'duplicate'
+                                 ? 'Elegir dónde copiar las reglas'
+                                 : 'Elegir dónde mover las reglas'
+                           }
+                           disabled={!selection.ruleIds.size}
+                           onClick={(event) => {
+                              // The footer restores the submit button before this click finishes.
+                              event.preventDefault();
+                              pickRuleDestination(selection.operation, [...selection.ruleIds]);
+                           }}
+                        >
+                           Elegir destino
+                        </Button>
+                     </>
+                  ) : (
+                     <>
+                        {hasCurvature && onStraighten && (
+                           <Button variant="subtle" className="mr-auto" onClick={onStraighten}>
+                              <FiMinus />
+                              Quitar curvatura
+                           </Button>
+                        )}
+                        <Button
+                           type="submit"
+                           variant="primary"
+                           data-tooltip="Guardar los cambios de esta flecha"
+                        >
+                           Guardar cambios
+                        </Button>
+                     </>
                   )}
-                  <Button type="submit" variant="primary">
-                     Guardar cambios
-                  </Button>
                </div>
             </>
          )}

@@ -12,6 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
  * @param props.onClose - Requests closing the component; receives no arguments.
  * @param [props.draggable=false] - Enables dragging from a marked heading.
  * @param [props.blockOutsidePointer=false] - Stops outside pointer actions while dismissal is resolved.
+ * @param [props.suspended=false] - Hides the popover and pauses dismissal while retaining its content.
  * @returns The contextual window positioned within its container.
  */
 export function Popover({
@@ -23,6 +24,7 @@ export function Popover({
    onClose,
    draggable = false,
    blockOutsidePointer = false,
+   suspended = false,
 }: {
    x: number;
    y: number;
@@ -32,6 +34,7 @@ export function Popover({
    onClose: () => void;
    draggable?: boolean;
    blockOutsidePointer?: boolean;
+   suspended?: boolean;
 }) {
    const ref = useRef<HTMLDivElement>(null);
    const [position, setPosition] = useState({ x, y });
@@ -63,6 +66,7 @@ export function Popover({
        * @returns No value.
        */
       const clampPosition = () => {
+         if (node.hidden) return;
          const gutter = parseFloat(getComputedStyle(node).getPropertyValue('--space-2'));
          setPosition((current) => ({
             x: Math.max(
@@ -81,6 +85,7 @@ export function Popover({
       return () => observer.disconnect();
    }, []);
    useEffect(() => {
+      if (suspended) return;
       const outside = (event: PointerEvent) => {
          if (document.querySelector('dialog[open]')) return;
          const target = event.target;
@@ -127,7 +132,7 @@ export function Popover({
          document.removeEventListener('pointerdown', outside, true);
          document.removeEventListener('keydown', escape, true);
       };
-   }, [blockOutsidePointer]);
+   }, [blockOutsidePointer, suspended]);
 
    /** Starts dragging when the pointer is pressed on the marked heading.
     * @param event - Pointer event from the popover.
@@ -195,6 +200,7 @@ export function Popover({
       <div
          ref={ref}
          className={`popover ${className}`}
+         hidden={suspended}
          role="dialog"
          aria-label={title}
          style={{ left: position.x, top: position.y }}

@@ -11,6 +11,7 @@ export {
    FiCircle,
    FiCode,
    FiCopy,
+   FiCornerUpRight,
    FiCpu,
    FiCrosshair,
    FiDownload,
@@ -52,4 +53,4 @@ export {
    FiXCircle,
    FiZap,
 } from 'react-icons/fi';
-export { LuGripVertical, LuPanelBottom, LuPanelLeft, LuPanelRight } from 'react-icons/lu';
+export { LuGripVertical, LuPanelBottom, LuPanelLeft, LuPanelRight, LuRoute } from 'react-icons/lu';

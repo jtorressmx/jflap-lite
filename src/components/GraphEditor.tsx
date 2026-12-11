@@ -10,7 +10,9 @@ import {
    TransitionProperties,
    type TransitionEditorHandle,
 } from '@/components/graph/TransitionProperties';
+import { Button } from '@/components/ui/Button';
 import { Popover } from '@/components/ui/Popover';
+import { transferTransitionRules, type TransitionRuleOperation } from '@/domain/graphEditing';
 import type { Machine, Preferences } from '@/domain/model';
 import {
    defaultPreferences,
@@ -97,7 +99,7 @@ function readGraphTextLayout() {
 /** Replaces an edited finite transition or an ordered Turing rule group.
  * @param machine - Current machine snapshot.
  * @param updates - Ordered rules to save; an empty list leaves transitions unchanged.
- * @param editedId - Finite transition identifier being replaced, if any.
+ * @param editedId - Existing transition used to identify the edited arrow, if any.
  * @returns Updated transitions with unrelated groups and rule identifiers retained.
  */
 function replaceTransitionRules(
@@ -315,8 +317,20 @@ function GraphEditor({
       id?: string;
       from?: string;
       to?: string;
+      destination?: {
+         stateId: string;
+         ruleIds: readonly string[];
+         operation: TransitionRuleOperation;
+      };
       x: number;
       y: number;
+   } | null>(null);
+   const [destinationPick, setDestinationPick] = useState<{
+      id: string;
+      ruleIds: readonly string[];
+      operation: TransitionRuleOperation;
+      resumeEditor: boolean;
+      error?: string;
    } | null>(null);
    const [preview, setPreview] = useState<Point | null>(null);
    const suppressContext = useRef(false);
@@ -327,13 +341,23 @@ function GraphEditor({
          y: location.y * zoom + pan.y - stateRadius * zoom,
       };
    }
+   /**
+    * Opens state properties when the graph accepts edits.
+    * @param id - State to edit.
+    * @returns No value.
+    */
    function onEditState(id: string) {
-      if (readOnly) return;
+      if (readOnly || destinationPick) return;
       const state = machine.states.find((s) => s.id === id);
       if (state) setEditor({ kind: 'state', id, ...anchor(state) });
    }
+   /**
+    * Opens the editor for an existing arrow.
+    * @param id - Transition identifying the arrow.
+    * @returns No value.
+    */
    function onEditTransition(id: string) {
-      if (readOnly) return;
+      if (readOnly || destinationPick) return;
       const transition = machine.transitions.find((t) => t.id === id);
       if (!transition) return;
       const from = machine.states.find((s) => s.id === transition.from),
@@ -387,6 +411,10 @@ function GraphEditor({
    const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
    const [size, setSize] = useState({ width: 0, height: 0 });
    const [transitionFrom, setTransitionFrom] = useState<string | null>(null);
+   const pickedTransition = destinationPick
+      ? machine.transitions.find((transition) => transition.id === destinationPick.id)
+      : undefined;
+   const connectionFrom = pickedTransition?.from ?? transitionFrom;
    const [box, setBox] = useState<{ start: Point; end: Point } | null>(null);
    const [panning, setPanning] = useState(false);
    const markerId = useId().replace(/:/g, '');
@@ -624,11 +652,18 @@ function GraphEditor({
 
    useEffect(() => {
       setTransitionFrom(null);
+      setDestinationPick(null);
    }, [tool]);
    useEffect(() => {
       if (transitionFrom && !machine.states.some((state) => state.id === transitionFrom))
          setTransitionFrom(null);
    }, [machine.states, transitionFrom]);
+   useEffect(() => {
+      if (destinationPick && (!pickedTransition || machine.states.length < 2)) {
+         setDestinationPick(null);
+         setPreview(null);
+      }
+   }, [destinationPick, machine.states.length, pickedTransition]);
 
    const grouped = useMemo(() => {
       const groups = new Map<string, Transition[]>();
@@ -647,6 +682,95 @@ function GraphEditor({
          x: (event.clientX - rect.left - pan.x) / zoom,
          y: (event.clientY - rect.top - pan.y) / zoom,
       };
+   }
+   /**
+    * Starts selecting a destination in the diagram for an existing arrow.
+    * @param id - Transition identifying the arrow.
+    * @param ruleIds - Rules selected on the original arrow.
+    * @param operation - Whether to move or duplicate the selected rules.
+    * @returns No value.
+    */
+   function beginDestinationPick(
+      id: string,
+      ruleIds: readonly string[],
+      operation: TransitionRuleOperation
+   ): void {
+      if (
+         readOnly ||
+         machine.states.length < 2 ||
+         !machine.transitions.some((rule) => rule.id === id) ||
+         !ruleIds.length
+      )
+         return;
+      const resumeEditor = transitionEditor.current?.hasUnsavedChanges === true;
+      if (resumeEditor && editor?.id !== id) {
+         transitionEditor.current?.requestClose();
+         return;
+      }
+      if (!resumeEditor) setEditor(null);
+      setTransitionFrom(null);
+      setPreview(null);
+      setDestinationPick({ id, ruleIds, operation, resumeEditor });
+      onSelect([...ruleIds]);
+      svg.current?.focus();
+   }
+
+   /**
+    * Ends destination selection and returns focus to the diagram without inputs.
+    * @returns No value.
+    */
+   function cancelDestinationPick(): void {
+      setDestinationPick(null);
+      setPreview(null);
+      svg.current?.focus();
+   }
+
+   /**
+    * Applies the chosen destination or stages it with pending rule edits.
+    * @param stateId - State selected on the graph.
+    * @returns No value.
+    */
+   function chooseDestination(stateId: string): void {
+      if (!destinationPick || !pickedTransition) return;
+      const { operation, ruleIds } = destinationPick;
+      if (operation === 'duplicate' && stateId === pickedTransition.to) {
+         setDestinationPick({
+            ...destinationPick,
+            error: 'Elige otro estado para copiar las reglas.',
+         });
+         return;
+      }
+      if (destinationPick.resumeEditor) {
+         setEditor(
+            (current) =>
+               current && {
+                  ...current,
+                  destination:
+                     stateId === pickedTransition.to ? undefined : { stateId, ruleIds, operation },
+               }
+         );
+      } else if (stateId !== pickedTransition.to) {
+         const result = transferTransitionRules(
+            machine,
+            pickedTransition,
+            stateId,
+            ruleIds,
+            operation
+         );
+         if (typeof result === 'string') {
+            setDestinationPick({
+               ...destinationPick,
+               error:
+                  result === 'duplicate'
+                     ? 'Ya existe una regla igual en la flecha hacia ese estado. Elige otro destino.'
+                     : 'La regla o el estado de destino ya no están disponibles.',
+            });
+            return;
+         }
+         onChange({ ...machine, transitions: result.transitions });
+         onSelect(result.transferredIds);
+      }
+      cancelDestinationPick();
    }
    function remove(ids: string[]) {
       const removed = new Set(ids);
@@ -739,6 +863,7 @@ function GraphEditor({
       kind: 'state' | 'transition' | 'note'
    ) {
       event.stopPropagation();
+      if (destinationPick && event.button === 0) return;
       if (panOnly && event.button === 0) {
          startDrag(event, 'pan', []);
          return;
@@ -809,7 +934,14 @@ function GraphEditor({
     * @returns No value.
     */
    function backgroundDoubleClick(event: ReactMouseEvent<SVGSVGElement>): void {
-      if (readOnly || !createStatesOnDoubleClick || tool !== 'select' || event.button !== 0) return;
+      if (
+         readOnly ||
+         destinationPick ||
+         !createStatesOnDoubleClick ||
+         tool !== 'select' ||
+         event.button !== 0
+      )
+         return;
       if (
          event.target !== svg.current &&
          !(event.target instanceof SVGRectElement && event.target.dataset.background)
@@ -823,6 +955,7 @@ function GraphEditor({
     * @returns No value.
     */
    function backgroundDown(event: ReactPointerEvent<SVGSVGElement>): void {
+      if (destinationPick && event.button === 0) return;
       if (event.button === 2) {
          suppressContext.current = false;
          setEditor(null);
@@ -858,9 +991,17 @@ function GraphEditor({
          setBox({ start: location, end: location });
       }
    }
+   /**
+    * Updates the active drag or destination preview.
+    * @param event - Pointer movement over the diagram.
+    * @returns No value.
+    */
    function pointerMove(event: ReactPointerEvent<SVGSVGElement>) {
       const current = drag.current;
-      if (!current) return;
+      if (!current) {
+         if (destinationPick && event.pointerType !== 'touch') setPreview(point(event));
+         return;
+      }
       const location = point(event);
       if (
          !current.moved &&
@@ -1003,7 +1144,19 @@ function GraphEditor({
          onSelect([]);
       else if (current.moved && current.mode !== 'pan') onChange(live.current.machine, true);
    }
+   /**
+    * Handles diagram shortcuts outside destination selection.
+    * @param event - Key pressed while the diagram has focus.
+    * @returns No value.
+    */
    function keyboard(event: ReactKeyboardEvent<SVGSVGElement>) {
+      if (destinationPick) {
+         if (event.key === 'Delete' || event.key === 'Backspace') {
+            event.preventDefault();
+            event.stopPropagation();
+         }
+         return;
+      }
       if (event.code === 'Space') {
          event.preventDefault();
          space.current = true;
@@ -1043,11 +1196,18 @@ function GraphEditor({
    return (
       <div
          ref={container}
-         className={`graph-editor graph-tool-${tool}${panning ? ' is-panning' : ''}${followCamera ? ' is-following' : ''}`}
+         className={`graph-editor graph-tool-${tool}${destinationPick ? ' is-picking-destination' : ''}${panning ? ' is-panning' : ''}${followCamera ? ' is-following' : ''}`}
+         onKeyDown={(event) => {
+            if (!destinationPick || event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            cancelDestinationPick();
+         }}
       >
          <svg
             ref={svg}
             className="graph-canvas"
+            aria-describedby={destinationPick ? `${markerId}-destination-status` : undefined}
             role="application"
             aria-label={
                readOnly
@@ -1061,6 +1221,7 @@ function GraphEditor({
             tabIndex={0}
             onPointerDown={backgroundDown}
             onPointerMove={pointerMove}
+            onPointerLeave={destinationPick ? () => setPreview(null) : undefined}
             onPointerUp={pointerUp}
             onPointerCancel={pointerUp}
             onKeyDown={keyboard}
@@ -1202,7 +1363,7 @@ function GraphEditor({
                                  key={transition.id}
                                  className={`edge-label${selected.includes(transition.id) ? ' is-selected' : ''}${activeTransition === transition.id ? ' is-active' : ''}`}
                                  role="button"
-                                 tabIndex={0}
+                                 tabIndex={destinationPick ? -1 : 0}
                                  aria-label={`Transición de ${from.name} a ${to.name}: ${label}. Intro para editar.`}
                                  onKeyDown={(event) =>
                                     objectKeyboard(event, transition.id, onEditTransition)
@@ -1253,11 +1414,11 @@ function GraphEditor({
                      </g>
                   );
                })}
-               {transitionFrom &&
-                  (preview || editor?.from) &&
+               {connectionFrom &&
+                  preview &&
                   (() => {
-                     const from = machine.states.find((s) => s.id === transitionFrom);
-                     if (!from || !preview) return null;
+                     const from = machine.states.find((s) => s.id === connectionFrom);
+                     if (!from) return null;
                      const target = machine.states.find(
                         (state) =>
                            Math.hypot(state.x - preview.x, state.y - preview.y) <=
@@ -1293,17 +1454,17 @@ function GraphEditor({
                         transform={`translate(${note.x} ${note.y}) scale(${labelScale})`}
                         className={`graph-note${selected.includes(note.id) ? ' is-selected' : ''}`}
                         role="button"
-                        tabIndex={0}
+                        tabIndex={destinationPick ? -1 : 0}
                         aria-label={`Nota: ${note.text}. Intro para editar.`}
                         onPointerDown={(event) => objectDown(event, note.id, 'note')}
                         onDoubleClick={(event) => {
                            event.stopPropagation();
-                           onEditNote(note.id);
+                           if (!destinationPick) onEditNote(note.id);
                         }}
                         onContextMenu={(event) => {
                            event.preventDefault();
                            event.stopPropagation();
-                           onEditNote(note.id);
+                           if (!destinationPick) onEditNote(note.id);
                         }}
                         onKeyDown={(event) => objectKeyboard(event, note.id, onEditNote)}
                      >
@@ -1335,8 +1496,9 @@ function GraphEditor({
                      className={`graph-state${selected.includes(state.id) ? ' is-selected' : ''}${activeStates.includes(state.id) ? ' is-active' : ''}${highlightStates.includes(state.id) ? ' is-highlighted' : ''}${transitionFrom === state.id ? ' is-transition-source' : ''}${highlightInitialFinalStates && state.initial ? ' is-initial-emphasized' : ''}${highlightInitialFinalStates && state.final ? ' is-final-emphasized' : ''}`}
                      role="button"
                      tabIndex={0}
-                     aria-label={`${state.name}${state.initial ? ', inicial' : ''}${state.final ? ', final' : ''}${state.label ? `, ${state.label}` : ''}. Intro para editar.`}
+                     aria-label={`${state.name}${state.initial ? ', inicial' : ''}${state.final ? ', final' : ''}${state.label ? `, ${state.label}` : ''}. ${destinationPick ? 'Intro para elegir como destino.' : 'Intro para editar.'}`}
                      onPointerDown={(event) => objectDown(event, state.id, 'state')}
+                     onClick={destinationPick ? () => chooseDestination(state.id) : undefined}
                      onDoubleClick={(event) => {
                         event.stopPropagation();
                         onEditState(state.id);
@@ -1344,12 +1506,22 @@ function GraphEditor({
                      onContextMenu={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
-                        if (!drag.current && !suppressContext.current) {
+                        if (!destinationPick && !drag.current && !suppressContext.current) {
                            onSelect([state.id]);
                            onEditState(state.id);
                         }
                      }}
-                     onKeyDown={(event) => objectKeyboard(event, state.id, onEditState)}
+                     onKeyDown={(event) => {
+                        if (!destinationPick) {
+                           objectKeyboard(event, state.id, onEditState);
+                           return;
+                        }
+                        if (event.key === 'Enter' || event.key === ' ') {
+                           event.preventDefault();
+                           event.stopPropagation();
+                           chooseDestination(state.id);
+                        }
+                     }}
                   >
                      {state.initial && (
                         <path
@@ -1393,6 +1565,19 @@ function GraphEditor({
                )}
             </g>
          </svg>
+         {destinationPick && (
+            <div className="graph-destination-prompt">
+               <span id={`${markerId}-destination-status`} role="status">
+                  {destinationPick.error ??
+                     (destinationPick.operation === 'duplicate'
+                        ? 'Selecciona el estado donde quieres copiar las reglas.'
+                        : 'Selecciona el estado de destino.')}
+               </span>
+               <Button variant="subtle" onClick={cancelDestinationPick}>
+                  Cancelar
+               </Button>
+            </div>
+         )}
          {editor && (
             <Popover
                key={editor.kind + editor.id + editor.from + editor.to}
@@ -1402,6 +1587,7 @@ function GraphEditor({
                className={editor.kind === 'state' ? 'state-popover' : 'transition-popover'}
                draggable={editor.kind === 'transition'}
                blockOutsidePointer={editor.kind === 'transition'}
+               suspended={destinationPick !== null}
                onClose={() => {
                   if (editor.kind === 'transition') transitionEditor.current?.requestClose();
                   else setEditor(null);
@@ -1437,29 +1623,52 @@ function GraphEditor({
                      transition={machine.transitions.find((t) => t.id === editor.id)}
                      from={editor.from}
                      to={editor.to}
+                     destination={editor.destination}
                      onSave={(updates, repeat) => {
                         const current = live.current.machine;
-                        onChange({
+                        const original = current.transitions.find((item) => item.id === editor.id);
+                        const updatedMachine = {
                            ...current,
                            transitions: replaceTransitionRules(current, updates, editor.id),
-                        });
+                        };
                         const editedTransition = editor.id
-                           ? updates.find((transition) => transition.id === editor.id)
+                           ? (updates.find((transition) => transition.id === editor.id) ?? original)
                            : updates.at(-1);
-                        onSelect(
-                           machineKind(current) === 'fa'
-                              ? updates.map((transition) => transition.id)
-                              : editedTransition
-                                ? [editedTransition.id]
-                                : []
-                        );
+                        const finiteRuleIds =
+                           machineKind(current) === 'fa' && updates.length
+                              ? updates.map((rule) => rule.id)
+                              : undefined;
+                        let selectedRuleIds =
+                           finiteRuleIds ?? (editedTransition ? [editedTransition.id] : []);
+                        const { destination } = editor;
+                        if (destination) {
+                           if (!original) return 'La flecha ya no está disponible.';
+                           const ruleIds = finiteRuleIds ?? destination.ruleIds;
+                           const result = transferTransitionRules(
+                              updatedMachine,
+                              original,
+                              destination.stateId,
+                              ruleIds,
+                              destination.operation
+                           );
+                           if (result === 'duplicate')
+                              return 'Ya existe una regla igual en la flecha hacia ese estado.';
+                           if (result === 'missing')
+                              return 'La regla o el estado de destino ya no están disponibles.';
+                           updatedMachine.transitions = result.transitions;
+                           selectedRuleIds = result.transferredIds;
+                        }
+                        onChange(updatedMachine);
+                        onSelect(selectedRuleIds);
+                        const repeatedTransition = updates[0] ?? original;
                         setEditor(
-                           repeat
+                           repeat && repeatedTransition
                               ? {
                                    ...editor,
                                    id: undefined,
-                                   from: updates[0].from,
-                                   to: updates[0].to,
+                                   destination: undefined,
+                                   from: repeatedTransition.from,
+                                   to: destination?.stateId ?? repeatedTransition.to,
                                 }
                               : null
                         );
@@ -1473,6 +1682,12 @@ function GraphEditor({
                            : undefined
                      }
                      onStraighten={editor.id ? () => straightenTransition(editor.id!) : undefined}
+                     onPickDestination={
+                        editor.id && machine.states.length > 1
+                           ? (ruleIds, operation) =>
+                                beginDestinationPick(editor.id!, ruleIds, operation)
+                           : undefined
+                     }
                      onClose={() => setEditor(null)}
                   />
                )}

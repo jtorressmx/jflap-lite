@@ -1,5 +1,86 @@
-import type { Machine } from '@/domain/model';
-import { nextStateId } from '@/domain/model';
+import type { Machine, Transition } from '@/domain/model';
+import { machineKind, nextStateId } from '@/domain/model';
+import { normalizeRead, normalizeWrite } from '@/domain/turing';
+
+export type TransitionRuleOperation = 'move' | 'duplicate';
+
+/**
+ * Checks whether a rule would duplicate one already at its new destination.
+ * @param machine - Current machine containing the destination rules.
+ * @param updates - Rules with their proposed destination.
+ * @returns Whether an equivalent rule is already present at the destination.
+ */
+function hasTransitionRuleConflict(machine: Machine, updates: readonly Transition[]): boolean {
+   const finite = machineKind(machine) === 'fa';
+   return updates.some((rule) =>
+      machine.transitions.some(
+         (existing) =>
+            existing.from === rule.from &&
+            existing.to === rule.to &&
+            (finite
+               ? existing.read === rule.read
+               : normalizeRead(existing.read) === normalizeRead(rule.read) &&
+                 normalizeWrite(existing.write) === normalizeWrite(rule.write) &&
+                 existing.move === rule.move)
+      )
+   );
+}
+
+/**
+ * Moves or duplicates selected rules at a new destination.
+ * @param machine - Current machine with the original arrow.
+ * @param source - One rule identifying the original arrow.
+ * @param destinationId - Identifier of the new destination state.
+ * @param ruleIds - Rules selected on the original arrow.
+ * @param operation - Whether to move the originals or insert copies with new identifiers.
+ * @returns The updated transitions and transferred identifiers, or the reason the operation failed.
+ */
+export function transferTransitionRules(
+   machine: Machine,
+   source: Transition,
+   destinationId: string,
+   ruleIds: readonly string[],
+   operation: TransitionRuleOperation
+): { transitions: Transition[]; transferredIds: string[] } | 'duplicate' | 'missing' {
+   const transitions = machine.transitions;
+   if (!machine.states.some((state) => state.id === destinationId)) return 'missing';
+   const originRules = transitions.filter(
+      (item) => item.from === source.from && item.to === source.to
+   );
+   const selectedIds = new Set(ruleIds);
+   const selectedRules = originRules.filter((rule) => selectedIds.has(rule.id));
+   if (!selectedRules.length || selectedRules.length !== selectedIds.size) return 'missing';
+   if (destinationId === source.to)
+      return operation === 'duplicate'
+         ? 'duplicate'
+         : { transitions, transferredIds: [...selectedIds] };
+   const destinationRules = transitions.filter(
+      (item) => item.from === source.from && item.to === destinationId
+   );
+   const destination = destinationRules[0];
+   const lastAtDestination = destinationRules.at(-1);
+   const duplicating = operation === 'duplicate';
+   const transferred = selectedRules.map((item) => ({
+      ...item,
+      id: duplicating ? crypto.randomUUID() : item.id,
+      to: destinationId,
+      control: destination?.control,
+   }));
+   if (hasTransitionRuleConflict(machine, transferred)) return 'duplicate';
+   const firstRemaining = originRules.find((rule) => !selectedIds.has(rule.id));
+   const lastAtOrigin = originRules.at(-1);
+   const updated = transitions.flatMap((item) => {
+      if (item === lastAtDestination) return [item, ...transferred];
+      if (duplicating)
+         return !lastAtDestination && item === lastAtOrigin ? [item, ...transferred] : [item];
+      if (item === selectedRules[0] && !destination) return transferred;
+      if (selectedIds.has(item.id)) return [];
+      if (item === firstRemaining && item !== originRules[0])
+         return [{ ...item, control: originRules[0].control }];
+      return [item];
+   });
+   return { transitions: updated, transferredIds: transferred.map((rule) => rule.id) };
+}
 
 /**
  * Removes selected graph elements and transitions attached to removed states.
