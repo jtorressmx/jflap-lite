@@ -5,7 +5,7 @@ import { useFolderWorkspaces } from '@/app/useFolderWorkspaces';
 import { DocumentListItem } from '@/components/DocumentListItem';
 import { FolderWorkspaceFiles, FolderWorkspacePicker } from '@/components/FolderWorkspaces';
 import { MachineKindIcon } from '@/components/MachineKindIcon';
-import { FiFolder, FiTrash2, FiX } from '@/components/icons';
+import { FiFolder, FiGithub, FiTrash2, FiX } from '@/components/icons';
 import { ActionCard } from '@/components/ui/ActionCard';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { Button } from '@/components/ui/Button';
@@ -161,6 +161,19 @@ export default function HomePage({
                {recentFiles.map(renderRecentFile)}
             </section>
          )}
+         <footer className="home-footer">
+            <div className="home-footer-divider" aria-hidden="true" />
+            <a
+               className="button button-subtle home-profile-link"
+               href="https://github.com/jtorressmx"
+               target="_blank"
+               rel="noreferrer"
+               aria-label="jtorressmx en GitHub"
+            >
+               <FiGithub aria-hidden="true" />
+               <span>jtorressmx</span>
+            </a>
+         </footer>
       </main>
    );
 }

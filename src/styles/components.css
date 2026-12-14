@@ -1090,7 +1090,10 @@
 
 /* HomePage */
 .home-page {
-   @apply flex-1 min-h-0 overflow-auto bg-canvas py-16 px-8;
+   @apply flex flex-1 flex-col min-h-0 overflow-auto bg-canvas py-16 px-8;
+}
+.home-page > * {
+   @apply shrink-0;
 }
 .home-drop-hint {
    position: fixed;
@@ -1109,7 +1112,8 @@
 }
 .home-heading,
 .home-options,
-.home-documents {
+.home-documents,
+.home-footer {
    @apply w-full max-w-home mx-auto;
 }
 .home-heading {
@@ -1274,6 +1278,25 @@
 }
 .home-documents {
    @apply mt-12 border-t border-t-border pt-6;
+}
+.home-footer {
+   @apply mt-auto pt-8 text-center;
+}
+.home-footer-divider {
+   @apply mb-3 border-t border-border;
+}
+.home-profile-link {
+   @apply rounded-md border-border text-secondary;
+}
+.home-profile-link:hover {
+   @apply border-border-strong text-foreground no-underline;
+}
+.home-profile-link:focus-visible {
+   outline: var(--focus-ring);
+   outline-offset: var(--focus-offset);
+}
+.home-profile-link > svg {
+   @apply size-icon shrink-0;
 }
 .home-page > .empty-state {
    min-height: calc(var(--space-16) + var(--space-16) + var(--space-16));
