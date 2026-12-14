@@ -82,7 +82,7 @@ export function InformationDialogs({
                   <p className="about-compatibility">
                      Migración a escritorio por{' '}
                      <a href="https://github.com/jtorressmx" target="_blank" rel="noreferrer">
-                        José G. Torres
+                        José G Torres
                      </a>
                      . Compatible con autómatas finitos y máquinas de Turing de una cinta.
                   </p>
