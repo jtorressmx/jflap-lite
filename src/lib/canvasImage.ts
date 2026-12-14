@@ -10,17 +10,73 @@ export function wrapCanvasText(
    value: string,
    width: number
 ): string[] {
-   return value.split(/\r?\n/).flatMap((paragraph) => {
+   return value
+      .split(/\r?\n/)
+      .flatMap((paragraph) =>
+         wrapTextLine(paragraph, width, (text) => context.measureText(text).width)
+      );
+}
+
+/**
+ * Wraps a line by adding each text segment until it no longer fits.
+ * @param segments - Characters or graphemes of a single line.
+ * @param width - Available line width.
+ * @param measure - Returns the visual width of the supplied text.
+ * @returns Display lines in reading order.
+ */
+function wrapTextLine(
+   segments: Iterable<string>,
+   width: number,
+   measure: (text: string) => number
+): string[] {
+   const lines: string[] = [];
+   let line = '';
+   for (const segment of segments) {
+      if (line && measure(line + segment) > width) {
+         lines.push(line);
+         line = '';
+      }
+      line += segment;
+   }
+   return [...lines, line];
+}
+
+/**
+ * Wraps text at word boundaries, breaking long words when needed.
+ * @param value - Text to wrap.
+ * @param width - Available line width.
+ * @param measure - Returns the visual width of the supplied text.
+ * @returns Display lines in reading order.
+ */
+export function wrapMeasuredWords(
+   value: string,
+   width: number,
+   measure: (text: string) => number
+): string[] {
+   return value.split(/\r\n?|\n/).flatMap((paragraph) => {
       const lines: string[] = [];
       let line = '';
-      for (const character of paragraph) {
-         if (line && context.measureText(line + character).width > width) {
+      for (const token of paragraph.match(/\s*\S+|\s+/gu) ?? []) {
+         if (line && measure(line + token) > width) {
             lines.push(line);
             line = '';
          }
-         line += character;
+         const word = !line && lines.length ? token.trimStart() : token;
+         if (!line && measure(word) > width) {
+            const graphemes = new Intl.Segmenter().segment(word);
+            const pieces = wrapTextLine(
+               Array.from(graphemes, ({ segment }) => segment),
+               width,
+               measure
+            );
+            lines.push(...pieces.slice(0, -1));
+            line = pieces[pieces.length - 1];
+         } else {
+            line += word;
+         }
       }
-      return [...lines, line];
+      if (line || !lines.length) lines.push(line);
+      return lines;
    });
 }
 

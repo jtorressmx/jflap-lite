@@ -209,20 +209,28 @@
 .graph-note {
    @apply cursor-move;
 }
-.graph-note rect {
-   @apply fill-surface stroke-border;
+.graph-note-paper {
+   fill: var(--graph-note-paper);
+   stroke: var(--graph-note-border);
    fill-opacity: var(--graph-fill-opacity, 1);
    stroke-width: 1;
+   vector-effect: non-scaling-stroke;
+   filter: drop-shadow(var(--shadow-control));
+}
+.graph-note-fold {
+   @apply pointer-events-none;
+   fill: var(--graph-note-fold);
 }
 .graph-note text {
-   @apply fill-foreground font-sans text-sm pointer-events-none;
+   @apply fill-foreground font-sans text-md whitespace-pre pointer-events-none;
 }
-.graph-note:hover rect {
-   @apply fill-surface-hover;
+.graph-note:hover .graph-note-paper {
+   fill-opacity: 1;
 }
-.graph-note.is-selected rect,
-.graph-note:focus-visible rect {
+.graph-note.is-selected .graph-note-paper,
+.graph-note:focus-visible .graph-note-paper {
    @apply stroke-accent;
+   stroke-width: var(--graph-state-emphasis-border-width);
 }
 .note-delete {
    @apply mr-auto;

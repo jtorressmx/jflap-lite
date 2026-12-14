@@ -1,5 +1,6 @@
 import type { Machine } from '@/domain/model';
 import { machineKind } from '@/domain/model';
+import { layoutGraphNotes, readGraphNoteAppearance } from '@/lib/graphNoteLayout';
 import { readTransitionAppearance } from '@/lib/transitionAppearance';
 import { layoutTransitionLabels, transitionLabelWidth } from '@/lib/transitionLabelLayout';
 
@@ -31,14 +32,46 @@ function escapeXml(s: string) {
          })[c]!
    );
 }
+
+/** Resolves the accent tints to RGB values for SVG export.
+ * @param style - Computed styles of the application theme root.
+ * @returns The paper, fold, and border colors in order.
+ */
+function readExportNoteColors(style: CSSStyleDeclaration): string[] {
+   const colors = ['paper', 'fold', 'border'].map((part) =>
+      style.getPropertyValue(`--export-note-${part}`).trim()
+   );
+   const canvas = document.createElement('canvas');
+   canvas.width = colors.length;
+   canvas.height = 1;
+   const context = canvas.getContext('2d');
+   if (!context) return colors;
+
+   colors.forEach((color, index) => {
+      context.fillStyle = color;
+      context.fillRect(index, 0, 1, 1);
+   });
+   const pixels = context.getImageData(0, 0, canvas.width, 1).data;
+   return colors.map((_, index) => {
+      const [red, green, blue] = pixels.subarray(index * 4, index * 4 + 3);
+      return `rgb(${red}, ${green}, ${blue})`;
+   });
+}
+
 /** Renders a machine as SVG using the current transition appearance.
  * @param m - Machine to render.
  * @returns A complete SVG document with bounds covering its labels.
  */
 function machineSvg(m: Machine): string {
+   const css = getComputedStyle(document.documentElement);
+   const noteAppearance = readGraphNoteAppearance(css);
+   const notes = layoutGraphNotes(m.notes, noteAppearance);
    const all: { x: number; y: number }[] = [
       ...m.states,
-      ...m.notes,
+      ...notes.flatMap(({ x, y, width, height }) => [
+         { x, y },
+         { x: x + width, y: y + height },
+      ]),
       ...m.transitions.flatMap((t) => (t.control ? [t.control] : [])),
    ];
    const groups = new Map<string, Machine['transitions']>();
@@ -48,8 +81,7 @@ function machineSvg(m: Machine): string {
    }
    const rows = Math.max(1, ...[...groups.values()].map((g) => g.length));
    const appearance = readTransitionAppearance();
-   const css = getComputedStyle(document.documentElement),
-      color = (n: string) => css.getPropertyValue(n).trim();
+   const color = (n: string) => css.getPropertyValue(n).trim();
    const text = color('--export-text'),
       accent = color('--export-accent'),
       border = color('--export-edge');
@@ -179,6 +211,19 @@ function machineSvg(m: Machine): string {
             '</text></g>';
       });
    }
+   if (notes.length) {
+      const [paper, fold, noteBorder] = readExportNoteColors(css);
+      for (const { note, lines, paperPath, foldPath, firstLineY } of notes) {
+         const lineText = lines.map(
+            (line, index) =>
+               `<tspan x="${note.x}" y="${firstLineY + index * noteAppearance.lineHeight}">${escapeXml(line)}</tspan>`
+         );
+         content +=
+            `<path d="${paperPath}" fill="${paper}" stroke="${noteBorder}"/>` +
+            `<path d="${foldPath}" fill="${fold}"/>` +
+            `<text xml:space="preserve" dominant-baseline="central" fill="${text}" font-family="${escapeXml(noteAppearance.fontFamily)}" font-size="${noteAppearance.fontSize}">${lineText.join('')}</text>`;
+      }
+   }
    for (const s of m.states) {
       content +=
          (s.initial
@@ -243,23 +288,6 @@ function machineSvg(m: Machine): string {
               '</text>'
             : '');
    }
-   for (const n of m.notes)
-      content +=
-         '<text x="' +
-         n.x +
-         '" y="' +
-         n.y +
-         '" fill="' +
-         text +
-         '" font-size="12">' +
-         n.text
-            .split('\n')
-            .map(
-               (line, i) =>
-                  '<tspan x="' + n.x + '" dy="' + (i ? 17 : 0) + '">' + escapeXml(line) + '</tspan>'
-            )
-            .join('') +
-         '</text>';
    const minX = Math.min(0, ...all.map((s) => s.x - 110)),
       minY = Math.min(0, ...all.map((s) => s.y - 110 - rows * 18));
    const width = Math.max(600, ...all.map((s) => s.x + 200)) - minX,

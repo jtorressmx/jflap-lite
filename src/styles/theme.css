@@ -196,6 +196,21 @@
       --export-surface: #fff;
       --export-accent: #0067c0;
       --export-edge: #596574;
+      --export-note-paper: color-mix(
+         in srgb,
+         var(--export-surface),
+         var(--accent) var(--graph-note-paper-tint)
+      );
+      --export-note-fold: color-mix(
+         in srgb,
+         var(--export-surface),
+         var(--accent) var(--graph-note-fold-tint)
+      );
+      --export-note-border: color-mix(
+         in srgb,
+         var(--export-surface),
+         var(--accent) var(--graph-note-border-tint)
+      );
       --export-table-width: 900px;
       --export-scale: 2;
       --backdrop: #10182766;
@@ -226,7 +241,26 @@
       --movement-input-width: 128px;
       --document-picker-width: 280px;
       --document-tab-width: 180px;
-      --graph-note-max-width: 260px;
+      --graph-note-paper-tint: 18%;
+      --graph-note-fold-tint: 34%;
+      --graph-note-border-tint: 62%;
+      --graph-note-paper: color-mix(
+         in srgb,
+         var(--surface),
+         var(--accent) var(--graph-note-paper-tint)
+      );
+      --graph-note-fold: color-mix(
+         in srgb,
+         var(--surface),
+         var(--accent) var(--graph-note-fold-tint)
+      );
+      --graph-note-border: color-mix(
+         in srgb,
+         var(--surface),
+         var(--accent) var(--graph-note-border-tint)
+      );
+      --graph-note-min-width: 88px;
+      --graph-note-max-width: 320px;
       --graph-note-line-height: 20px;
       --graph-note-padding: 12px;
       --home-width: 960px;

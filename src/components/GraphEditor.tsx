@@ -21,6 +21,7 @@ import {
    movementSymbol,
    nextStateId,
 } from '@/domain/model';
+import { layoutGraphNotes, readGraphNoteAppearance } from '@/lib/graphNoteLayout';
 import { shortcutLabel } from '@/lib/shortcuts';
 import { readTransitionAppearance } from '@/lib/transitionAppearance';
 import { layoutTransitionLabels, transitionLabelWidth } from '@/lib/transitionLabelLayout';
@@ -88,13 +89,7 @@ function readGraphTextLayout() {
    const style = getComputedStyle(document.documentElement);
    return {
       ...readTransitionAppearance(),
-      note: {
-         maxWidth: Number.parseFloat(style.getPropertyValue('--graph-note-max-width')),
-         padding: Number.parseFloat(style.getPropertyValue('--graph-note-padding')),
-         lineHeight: Number.parseFloat(style.getPropertyValue('--graph-note-line-height')),
-         fontSize: Number.parseFloat(style.getPropertyValue('--font-size-sm')),
-         radius: Number.parseFloat(style.getPropertyValue('--radius-md')),
-      },
+      note: readGraphNoteAppearance(style),
    };
 }
 /** Replaces an edited finite transition or an ordered Turing rule group.
@@ -122,25 +117,6 @@ function replaceTransitionRules(
       return updates;
    });
    return inserted ? next : [...next, ...updates];
-}
-/** Wraps note paragraphs without changing their stored text.
- * @param text - Original note content.
- * @param columns - Maximum approximate characters per line.
- * @returns Display lines with explicit paragraph breaks preserved.
- */
-function wrapNote(text: string, columns: number): string[] {
-   if (!text.trim()) return ['Nota'];
-   return text.split('\n').flatMap((paragraph) => {
-      const lines: string[] = [];
-      let remaining = paragraph;
-      while (remaining.length > columns) {
-         const space = remaining.lastIndexOf(' ', columns);
-         const boundary = space > 0 ? space : columns;
-         lines.push(remaining.slice(0, boundary));
-         remaining = remaining.slice(boundary).trimStart();
-      }
-      return [...lines, remaining];
-   });
 }
 function transitionText(transition: Transition, finite = false, emptySymbol = 'ε') {
    if (finite) return transition.read || emptySymbol;
@@ -449,7 +425,10 @@ function GraphEditor({
       window.addEventListener('jflap-settings-changed', refreshTextLayout);
       return () => window.removeEventListener('jflap-settings-changed', refreshTextLayout);
    }, []);
-   const noteLayout = textLayout.note;
+   const notes = useMemo(
+      () => layoutGraphNotes(machine.notes, textLayout.note),
+      [machine.notes, textLayout.note]
+   );
    const live = useRef({
       machine,
       selected,
@@ -512,7 +491,13 @@ function GraphEditor({
     */
    const fitDiagram = useEffectEvent(() => {
       if (size.width <= 0 || size.height <= 0) return;
-      const all = [...machine.states, ...machine.notes];
+      const all = [
+         ...machine.states,
+         ...notes.flatMap(({ x, y, width, height }) => [
+            { x, y },
+            { x: x + width, y: y + height },
+         ]),
+      ];
       const horizontalPadding = live.current.fitPadding ?? 100;
       const topPadding = live.current.fitPadding ?? 90;
       const bottomPadding = live.current.fitPadding ?? 65;
@@ -1181,12 +1166,20 @@ function GraphEditor({
          onSelect([...machine.states, ...machine.notes].map((item) => item.id));
       }
    }
+   /**
+    * Edits or selects a focused graph element.
+    * @param event - Key pressed while the element has focus.
+    * @param id - Identifier of the focused element.
+    * @param edit - Opens the editor for the supplied element identifier.
+    * @returns No value.
+    */
    function objectKeyboard(
       event: ReactKeyboardEvent<SVGGElement>,
       id: string,
       edit: (id: string) => void
    ) {
       if (event.key === 'Enter') {
+         event.preventDefault();
          event.stopPropagation();
          edit(id);
       }
@@ -1436,63 +1429,42 @@ function GraphEditor({
                         />
                      );
                   })()}
-               {machine.notes.map((note) => {
-                  const characterWidth = noteLayout.fontSize * 0.6;
-                  const columns = Math.max(
-                     1,
-                     Math.floor((noteLayout.maxWidth - noteLayout.padding * 2) / characterWidth)
-                  );
-                  const lines = wrapNote(note.text, columns);
-                  const width = Math.min(
-                     noteLayout.maxWidth,
-                     Math.max(
-                        noteLayout.padding * 6,
-                        ...lines.map(
-                           (line) => line.length * characterWidth + noteLayout.padding * 2
-                        )
-                     )
-                  );
-                  return (
-                     <g
-                        key={note.id}
-                        transform={`translate(${note.x} ${note.y}) scale(${labelScale})`}
-                        className={`graph-note${selected.includes(note.id) ? ' is-selected' : ''}`}
-                        role="button"
-                        tabIndex={destinationPick ? -1 : 0}
-                        aria-label={`Nota: ${note.text}. Intro para editar.`}
-                        onPointerDown={(event) => objectDown(event, note.id, 'note')}
-                        onDoubleClick={(event) => {
-                           event.stopPropagation();
-                           if (!destinationPick) onEditNote(note.id);
-                        }}
-                        onContextMenu={(event) => {
-                           event.preventDefault();
-                           event.stopPropagation();
-                           if (!destinationPick) onEditNote(note.id);
-                        }}
-                        onKeyDown={(event) => objectKeyboard(event, note.id, onEditNote)}
-                     >
-                        <rect
-                           x={-noteLayout.padding}
-                           y={-noteLayout.fontSize - noteLayout.padding}
-                           width={width}
-                           height={
-                              noteLayout.fontSize +
-                              noteLayout.padding * 2 +
-                              (lines.length - 1) * noteLayout.lineHeight
-                           }
-                           rx={noteLayout.radius}
-                        />
-                        <text>
-                           {lines.map((line, index) => (
-                              <tspan key={index} x={0} y={index * noteLayout.lineHeight}>
-                                 {line || ' '}
-                              </tspan>
-                           ))}
-                        </text>
-                     </g>
-                  );
-               })}
+               {notes.map(({ note, lines, paperPath, foldPath, firstLineY }) => (
+                  <g
+                     key={note.id}
+                     className={`graph-note${selected.includes(note.id) ? ' is-selected' : ''}`}
+                     role="button"
+                     tabIndex={destinationPick ? -1 : 0}
+                     aria-label={
+                        readOnly ? note.text || 'Nota' : `Nota: ${note.text}. Intro para editar.`
+                     }
+                     onPointerDown={(event) => objectDown(event, note.id, 'note')}
+                     onDoubleClick={(event) => {
+                        event.stopPropagation();
+                        if (!destinationPick) onEditNote(note.id);
+                     }}
+                     onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        if (!destinationPick) onEditNote(note.id);
+                     }}
+                     onKeyDown={(event) => objectKeyboard(event, note.id, onEditNote)}
+                  >
+                     <path className="graph-note-paper" d={paperPath} />
+                     <path className="graph-note-fold" d={foldPath} />
+                     <text dominantBaseline="central" aria-hidden="true">
+                        {lines.map((line, index) => (
+                           <tspan
+                              key={index}
+                              x={note.x}
+                              y={firstLineY + index * textLayout.note.lineHeight}
+                           >
+                              {line}
+                           </tspan>
+                        ))}
+                     </text>
+                  </g>
+               ))}
                {machine.states.map((state) => (
                   <g
                      key={state.id}
