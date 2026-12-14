@@ -1,6 +1,8 @@
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { PopoverTooltip } from '@/components/ui/PopoverTooltip';
+
 /**
  * Shows a contextual window inside its container.
  * @param props - Component options.
@@ -211,6 +213,7 @@ export function Popover({
          onContextMenu={(event) => event.preventDefault()}
       >
          {children}
+         {!suspended && <PopoverTooltip containerRef={ref} />}
       </div>
    );
 }

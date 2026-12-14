@@ -1874,7 +1874,6 @@
    .menubar .icon-button[data-tooltip],
    .zoom-control .icon-button[data-tooltip],
    .simulation-panel .icon-button[data-tooltip],
-   .popover [data-tooltip],
    .folder-workspace-heading .icon-button[data-tooltip] {
       @apply relative;
    }
@@ -1884,6 +1883,7 @@
    .commandbar .icon-button[data-tooltip]:disabled > svg {
       opacity: var(--opacity-disabled);
    }
+   .popover-tooltip,
    .canvas-tools .icon-button[data-tooltip]::after,
    .commandbar .icon-button[data-tooltip]::after,
    .document-tabs-bar .icon-button[data-tooltip]::after,
@@ -1891,18 +1891,28 @@
    .menubar .icon-button[data-tooltip]::after,
    .zoom-control .icon-button[data-tooltip]::after,
    .simulation-panel .icon-button[data-tooltip]::after,
-   .popover [data-tooltip]::after,
+   .folder-workspace-heading .icon-button[data-tooltip]::after {
+      z-index: 10;
+      @apply w-max py-1 px-2 rounded-sm bg-foreground text-surface text-xs font-medium leading-tooltip pointer-events-none;
+      box-shadow: var(--shadow-flyout);
+   }
+   .popover-tooltip {
+      @apply fixed wrap-anywhere;
+      max-width: calc(100vw - var(--space-4));
+   }
+   .canvas-tools .icon-button[data-tooltip]::after,
+   .commandbar .icon-button[data-tooltip]::after,
+   .document-tabs-bar .icon-button[data-tooltip]::after,
+   .document-tabs-bar .menu-trigger[data-tooltip]::after,
+   .menubar .icon-button[data-tooltip]::after,
+   .zoom-control .icon-button[data-tooltip]::after,
+   .simulation-panel .icon-button[data-tooltip]::after,
    .folder-workspace-heading .icon-button[data-tooltip]::after {
       @apply absolute;
       left: 50%;
-      z-index: 10;
-      @apply w-max;
       max-width: calc(100vw - var(--space-8));
-      @apply py-1 px-2 rounded-sm bg-foreground;
-      box-shadow: var(--shadow-flyout);
-      @apply text-surface;
       content: attr(data-tooltip);
-      @apply text-xs font-medium leading-tooltip whitespace-nowrap pointer-events-none;
+      @apply whitespace-nowrap;
       opacity: 0;
       @apply invisible;
       transition:
@@ -1939,21 +1949,6 @@
       @apply bottom-auto;
       transform: translate(-50%, 0);
    }
-   .popover [data-tooltip]::after {
-      content: attr(data-tooltip) / '';
-      right: 0;
-      left: auto;
-      bottom: calc(100% + var(--space-2));
-      transform: translateY(var(--space-1));
-   }
-   .popover :is(.popover-heading, .transition-multiple-heading) [data-tooltip]::after {
-      top: calc(100% + var(--space-2));
-      @apply bottom-auto;
-   }
-   .state-flags label[data-tooltip]::after {
-      right: auto;
-      left: 0;
-   }
    .canvas-tools .icon-button[data-tooltip]:hover::after,
    .commandbar .icon-button[data-tooltip]:hover::after,
    .commandbar .icon-button[data-tooltip]:focus-visible::after,
@@ -1971,12 +1966,6 @@
    .folder-workspace-heading .icon-button[data-tooltip]:hover::after,
    .folder-workspace-heading .icon-button[data-tooltip]:focus-visible::after {
       transform: translate(-50%, 0);
-      opacity: 1;
-      @apply visible;
-      transition-delay: 0s;
-   }
-   .popover [data-tooltip]:is(:hover, :focus-visible, :has(> :focus-visible))::after {
-      transform: translateY(0);
       opacity: 1;
       @apply visible;
       transition-delay: 0s;
