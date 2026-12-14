@@ -347,7 +347,7 @@ export function TransitionProperties({
       setError(null);
    }
    /** Applies the validated draft and displays any save error.
-    * @param updates - Ordered rules for the current arrow, or an empty list when unchanged.
+    * @param updates - Ordered rules for the current transition, or an empty list when unchanged.
     * @param repeat - Requests another finite transition after saving.
     * @returns Whether the draft was saved.
     */
@@ -567,6 +567,7 @@ export function TransitionProperties({
                   )}
                   <IconButton
                      label={saveLabel}
+                     title={undefined}
                      className={finite && !pickedDestination ? undefined : saveClassName}
                      onClick={() => save()}
                   >
@@ -641,7 +642,7 @@ export function TransitionProperties({
                      ) : (
                         <Button
                            variant="subtle"
-                           data-tooltip="Agregar una regla a esta flecha"
+                           data-tooltip="Agregar una regla a esta transición"
                            onClick={addRule}
                         >
                            <FiPlus />
@@ -771,11 +772,7 @@ export function TransitionProperties({
                               Quitar curvatura
                            </Button>
                         )}
-                        <Button
-                           type="submit"
-                           variant="primary"
-                           data-tooltip="Guardar los cambios de esta flecha"
-                        >
+                        <Button type="submit" variant="primary">
                            Guardar cambios
                         </Button>
                      </>

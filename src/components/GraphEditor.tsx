@@ -99,7 +99,7 @@ function readGraphTextLayout() {
 /** Replaces an edited finite transition or an ordered Turing rule group.
  * @param machine - Current machine snapshot.
  * @param updates - Ordered rules to save; an empty list leaves transitions unchanged.
- * @param editedId - Existing transition used to identify the edited arrow, if any.
+ * @param editedId - Identifier of an existing transition in the edited group, if any.
  * @returns Updated transitions with unrelated groups and rule identifiers retained.
  */
 function replaceTransitionRules(
@@ -352,8 +352,8 @@ function GraphEditor({
       if (state) setEditor({ kind: 'state', id, ...anchor(state) });
    }
    /**
-    * Opens the editor for an existing arrow.
-    * @param id - Transition identifying the arrow.
+    * Opens the editor for an existing transition.
+    * @param id - Identifier of the transition to edit.
     * @returns No value.
     */
    function onEditTransition(id: string) {
@@ -684,9 +684,9 @@ function GraphEditor({
       };
    }
    /**
-    * Starts selecting a destination in the diagram for an existing arrow.
-    * @param id - Transition identifying the arrow.
-    * @param ruleIds - Rules selected on the original arrow.
+    * Starts selecting a destination in the diagram for an existing transition.
+    * @param id - Identifier of the original transition.
+    * @param ruleIds - Identifiers of the selected rules.
     * @param operation - Whether to move or duplicate the selected rules.
     * @returns No value.
     */
@@ -762,7 +762,7 @@ function GraphEditor({
                ...destinationPick,
                error:
                   result === 'duplicate'
-                     ? 'Ya existe una regla igual en la flecha hacia ese estado. Elige otro destino.'
+                     ? 'Ya existe una regla igual en la transición hacia ese estado. Elige otro destino.'
                      : 'La regla o el estado de destino ya no están disponibles.',
             });
             return;
@@ -1642,7 +1642,7 @@ function GraphEditor({
                            finiteRuleIds ?? (editedTransition ? [editedTransition.id] : []);
                         const { destination } = editor;
                         if (destination) {
-                           if (!original) return 'La flecha ya no está disponible.';
+                           if (!original) return 'La transición ya no está disponible.';
                            const ruleIds = finiteRuleIds ?? destination.ruleIds;
                            const result = transferTransitionRules(
                               updatedMachine,
@@ -1652,7 +1652,7 @@ function GraphEditor({
                               destination.operation
                            );
                            if (result === 'duplicate')
-                              return 'Ya existe una regla igual en la flecha hacia ese estado.';
+                              return 'Ya existe una regla igual en la transición hacia ese estado.';
                            if (result === 'missing')
                               return 'La regla o el estado de destino ya no están disponibles.';
                            updatedMachine.transitions = result.transitions;

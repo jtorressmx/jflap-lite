@@ -28,10 +28,10 @@ function hasTransitionRuleConflict(machine: Machine, updates: readonly Transitio
 
 /**
  * Moves or duplicates selected rules at a new destination.
- * @param machine - Current machine with the original arrow.
- * @param source - One rule identifying the original arrow.
+ * @param machine - Current machine with the original transition.
+ * @param source - One rule identifying the original transition group.
  * @param destinationId - Identifier of the new destination state.
- * @param ruleIds - Rules selected on the original arrow.
+ * @param ruleIds - Identifiers of the rules selected for transfer.
  * @param operation - Whether to move the originals or insert copies with new identifiers.
  * @returns The updated transitions and transferred identifiers, or the reason the operation failed.
  */
