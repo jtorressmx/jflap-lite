@@ -2280,8 +2280,17 @@
    max-height: calc(var(--transition-rule-row-height) * var(--transition-visible-rule-count));
 }
 .transition-rule-row {
-   @apply px-1 py-1 border-b border-border;
-   height: var(--transition-rule-row-height);
+   @apply flex flex-col justify-center gap-1 px-1 py-1 border-b border-border;
+   min-height: var(--transition-rule-row-height);
+}
+.transition-rule-error {
+   animation: transition-rule-error-enter var(--duration-feedback) ease-out;
+}
+@keyframes transition-rule-error-enter {
+   from {
+      opacity: 0;
+      transform: translateY(calc(-1 * var(--space-1)));
+   }
 }
 .rule-drag-handle {
    @apply cursor-grab;

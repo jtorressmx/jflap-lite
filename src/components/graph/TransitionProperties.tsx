@@ -1,5 +1,5 @@
 import type { DragEvent, KeyboardEvent, Ref } from 'react';
-import { useImperativeHandle, useRef, useState } from 'react';
+import { useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { FiniteTransitionInput } from '@/components/graph/FiniteTransitionInput';
 import {
@@ -36,6 +36,7 @@ type TransitionDraft = {
    write: string;
    move: Transition['move'];
 };
+type TransitionError = { message: string; ruleKey?: string };
 /** Creates a stable draft for an existing or new rule.
  * @param transition - Optional existing rule.
  * @returns An editable rule with its original identifier retained.
@@ -158,7 +159,9 @@ export function TransitionProperties({
       operation: TransitionRuleOperation;
       ruleIds: ReadonlySet<string>;
    } | null>(null);
-   const [error, setError] = useState('');
+   const [error, setError] = useState<TransitionError | null>(null);
+   const errorId = useId();
+   const invalidRow = useRef<HTMLDivElement>(null);
    const [confirmClose, setConfirmClose] = useState(false);
    const draggedRule = useRef<string | null>(null);
    const [draggingRule, setDraggingRule] = useState<string | null>(null);
@@ -185,6 +188,11 @@ export function TransitionProperties({
       else onClose();
    }
    useImperativeHandle(ref, () => ({ requestClose, hasUnsavedChanges: dirty }));
+   useLayoutEffect(() => {
+      if (error?.ruleKey && multipleRules) {
+         invalidRow.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+   }, [error, multipleRules]);
    const hasCurvature = machine.transitions.some(
       (item) => item.from === a && item.to === b && item.control
    );
@@ -205,7 +213,7 @@ export function TransitionProperties({
          next.splice(targetIndex, 0, moved);
          return next;
       });
-      setError('');
+      setError(null);
    }
    /** Starts dragging a rule from its reorder handle.
     * @param event - Drag event from the handle.
@@ -269,6 +277,7 @@ export function TransitionProperties({
       setRules((current) =>
          current.map((rule, ruleIndex) => (ruleIndex === index ? { ...rule, ...update } : rule))
       );
+      setError(null);
    }
    /** Switches between compact and multiple-rule editing without changing the draft.
     * @returns No value.
@@ -276,14 +285,14 @@ export function TransitionProperties({
    function showMultipleRules() {
       setMultipleRules((current) => !current);
       setSelection(null);
-      setError('');
+      setError(null);
    }
    /** Toggles rule selection or changes its operation while retaining the marked rules.
     * @param operation - Whether to move or copy the selected rules.
     * @returns No value.
     */
    function toggleRuleSelection(operation: TransitionRuleOperation): void {
-      setError('');
+      setError(null);
       setSelection((current) =>
          current?.operation === operation
             ? null
@@ -315,7 +324,7 @@ export function TransitionProperties({
       operation: TransitionRuleOperation,
       ruleIds: readonly string[]
    ): void {
-      setError('');
+      setError(null);
       setSelection(null);
       onPickDestination?.(ruleIds, operation);
    }
@@ -324,7 +333,7 @@ export function TransitionProperties({
     */
    function addRule() {
       setRules((current) => [...current, createDraft()]);
-      setError('');
+      setError(null);
    }
    /** Removes a draft rule while retaining a valid compact selection.
     * @param index - Rule position to remove.
@@ -335,7 +344,7 @@ export function TransitionProperties({
       const next = rules.filter((_, ruleIndex) => ruleIndex !== index);
       setRules(next);
       if (rules[index].key === compactKey) setCompactKey(next[0].key);
-      setError('');
+      setError(null);
    }
    /** Applies the validated draft and displays any save error.
     * @param updates - Ordered rules for the current arrow, or an empty list when unchanged.
@@ -344,7 +353,7 @@ export function TransitionProperties({
     */
    function applyDraft(updates: Transition[], repeat: boolean): boolean {
       const issue = onSave(updates, repeat);
-      if (issue) setError(issue);
+      if (issue) setError({ message: issue });
       return !issue;
    }
 
@@ -378,20 +387,32 @@ export function TransitionProperties({
                   move: 'R',
                }));
             if (!additions.length || (pickedDestination && additions.length !== labels.length)) {
-               setError('Esta transición ya existe.');
+               setError({ message: 'Esta transición ya existe.' });
                return;
             }
             if (applyDraft(additions, repeat) && repeat) {
                setFiniteRead('');
-               setError('');
+               setError(null);
             }
          } catch (error) {
-            setError((error as Error).message);
+            const message =
+               error instanceof Error ? error.message : 'Revisa los símbolos de la transición.';
+            setError({ message });
          }
          return;
       }
       const updates = validateTuringDraft(rules);
       if (updates) applyDraft(updates, repeat);
+   }
+
+   /** Shows a validation error where the associated rule can be edited.
+    * @param ruleKey - Stable key of the rule that failed validation.
+    * @param message - Message describing what needs correction.
+    * @returns No value.
+    */
+   function showRuleError(ruleKey: string, message: string): void {
+      setError({ message, ruleKey });
+      if (ruleKey !== compactRule.key) setMultipleRules(true);
    }
 
    /**
@@ -414,11 +435,10 @@ export function TransitionProperties({
          ...(index === 0 ? { control: origin[0]?.control } : {}),
       }));
       const signatures = new Set<string>();
-      for (const [index, updated] of updates.entries()) {
-         const location = `Regla ${index + 1}`;
+      for (const updated of updates) {
          const issue = validateTransition(updated, preferences);
          if (issue) {
-            setError(`${location}. ${issue}`);
+            showRuleError(updated.id, issue);
             return null;
          }
          const signature = JSON.stringify([
@@ -429,7 +449,7 @@ export function TransitionProperties({
             updated.move,
          ]);
          if (signatures.has(signature)) {
-            setError(`${location}. Esta regla está repetida.`);
+            showRuleError(updated.id, 'Esta regla está repetida.');
             return null;
          }
          if (
@@ -440,7 +460,7 @@ export function TransitionProperties({
                   existing.move === updated.move
             )
          ) {
-            setError(`${location}. Esta regla ya existe.`);
+            showRuleError(updated.id, 'Esta regla ya existe.');
             return null;
          }
          signatures.add(signature);
@@ -558,6 +578,11 @@ export function TransitionProperties({
                      </IconButton>
                   )}
                </div>
+               {error?.ruleKey && (
+                  <p role="alert" className="field-error transition-rule-error">
+                     {error.message}
+                  </p>
+               )}
                {hasCurvature && (
                   <div className="transition-multiple-toggle">
                      {onStraighten && (
@@ -633,67 +658,80 @@ export function TransitionProperties({
                   {rules.map((rule, index) => (
                      <div
                         key={rule.key}
-                        className="transition-expression transition-rule-row"
+                        ref={error?.ruleKey === rule.key ? invalidRow : undefined}
+                        className="transition-rule-row"
                         role="group"
                         aria-label={`Regla ${index + 1}`}
+                        aria-describedby={error?.ruleKey === rule.key ? errorId : undefined}
                         data-dragging={draggingRule === rule.key || undefined}
                         data-drop-target={dropTargetRule === rule.key || undefined}
                         onDragOver={(event) => allowRuleDrop(event, rule.key)}
                         onDrop={(event) => dropRule(event, rule.key)}
                      >
-                        <CharacterInput
-                           aria-label={`Leer regla ${index + 1}`}
-                           autoFocus={index === 0}
-                           value={rule.read}
-                           placeholder="□"
-                           spellCheck={false}
-                           onChange={(e) => changeRule(index, { read: e.target.value })}
-                        />
-                        <span>;</span>
-                        <CharacterInput
-                           aria-label={`Escribir regla ${index + 1}`}
-                           value={rule.write}
-                           placeholder="□"
-                           spellCheck={false}
-                           onChange={(e) => changeRule(index, { write: e.target.value })}
-                        />
-                        <span>,</span>
-                        <MovementControl
-                           label={`Movimiento regla ${index + 1}`}
-                           value={rule.move}
-                           allowStay={preferences.allowStay}
-                           onChange={(value) => changeRule(index, { move: value })}
-                        />
-                        {selection ? (
-                           <input
-                              type="checkbox"
-                              className="m-0 size-icon shrink-0 cursor-pointer accent-accent"
-                              aria-label={`Seleccionar regla ${index + 1}`}
-                              checked={selection.ruleIds.has(rule.key)}
-                              onChange={(event) => selectRule(rule.key, event.target.checked)}
+                        <div className="transition-expression">
+                           <CharacterInput
+                              aria-label={`Leer regla ${index + 1}`}
+                              autoFocus={index === 0}
+                              value={rule.read}
+                              placeholder="□"
+                              spellCheck={false}
+                              onChange={(e) => changeRule(index, { read: e.target.value })}
                            />
-                        ) : (
-                           <>
-                              <IconButton
-                                 label={`Reordenar regla ${index + 1}`}
-                                 className="rule-drag-handle"
-                                 aria-keyshortcuts="ArrowUp ArrowDown"
-                                 disabled={rules.length === 1}
-                                 draggable={rules.length > 1}
-                                 onDragStart={(event) => startRuleDrag(event, rule.key)}
-                                 onDragEnd={finishRuleDrag}
-                                 onKeyDown={(event) => handleReorderKeyDown(event, rule.key)}
-                              >
-                                 <LuGripVertical />
-                              </IconButton>
-                              <IconButton
-                                 label={`Eliminar regla ${index + 1}`}
-                                 disabled={rules.length === 1}
-                                 onClick={() => removeRule(index)}
-                              >
-                                 <FiX />
-                              </IconButton>
-                           </>
+                           <span>;</span>
+                           <CharacterInput
+                              aria-label={`Escribir regla ${index + 1}`}
+                              value={rule.write}
+                              placeholder="□"
+                              spellCheck={false}
+                              onChange={(e) => changeRule(index, { write: e.target.value })}
+                           />
+                           <span>,</span>
+                           <MovementControl
+                              label={`Movimiento regla ${index + 1}`}
+                              value={rule.move}
+                              allowStay={preferences.allowStay}
+                              onChange={(value) => changeRule(index, { move: value })}
+                           />
+                           {selection ? (
+                              <input
+                                 type="checkbox"
+                                 className="m-0 size-icon shrink-0 cursor-pointer accent-accent"
+                                 aria-label={`Seleccionar regla ${index + 1}`}
+                                 checked={selection.ruleIds.has(rule.key)}
+                                 onChange={(event) => selectRule(rule.key, event.target.checked)}
+                              />
+                           ) : (
+                              <>
+                                 <IconButton
+                                    label={`Reordenar regla ${index + 1}`}
+                                    className="rule-drag-handle"
+                                    aria-keyshortcuts="ArrowUp ArrowDown"
+                                    disabled={rules.length === 1}
+                                    draggable={rules.length > 1}
+                                    onDragStart={(event) => startRuleDrag(event, rule.key)}
+                                    onDragEnd={finishRuleDrag}
+                                    onKeyDown={(event) => handleReorderKeyDown(event, rule.key)}
+                                 >
+                                    <LuGripVertical />
+                                 </IconButton>
+                                 <IconButton
+                                    label={`Eliminar regla ${index + 1}`}
+                                    disabled={rules.length === 1}
+                                    onClick={() => removeRule(index)}
+                                 >
+                                    <FiX />
+                                 </IconButton>
+                              </>
+                           )}
+                        </div>
+                        {error?.ruleKey === rule.key && (
+                           <p
+                              id={errorId}
+                              role="alert"
+                              className="field-error transition-rule-error"
+                           >
+                              {error.message}
+                           </p>
                         )}
                      </div>
                   ))}
@@ -745,9 +783,9 @@ export function TransitionProperties({
                </div>
             </>
          )}
-         {error && (
+         {error && !error.ruleKey && (
             <p role="alert" className="field-error">
-               {error}
+               {error.message}
             </p>
          )}
          {confirmClose && (

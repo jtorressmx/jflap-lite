@@ -201,6 +201,7 @@
       --backdrop: #10182766;
       --focus-ring: 2px solid var(--accent);
       --duration: 140ms;
+      --duration-feedback: 180ms;
       --duration-view-enter: 320ms;
       --ease-view-enter: cubic-bezier(0.22, 1, 0.36, 1);
       --icon-size: 16px;
