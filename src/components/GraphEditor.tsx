@@ -45,6 +45,7 @@ type Props = {
    selected: string[];
    onSelect: (ids: string[]) => void;
    onChange: (machine: Machine, commit?: boolean) => void;
+   onNotePlaced?: () => void;
    onEditNote: (id: string) => void;
    activeStates?: string[];
    activeTransition?: string;
@@ -253,6 +254,7 @@ function connectionPreviewPath(
  * @param props.selected - Identifiers of selected elements; none by default.
  * @param props.onSelect - Receives the identifiers of the newly selected elements.
  * @param props.onChange - Receives the updated machine and an optional flag confirming the change.
+ * @param [props.onNotePlaced] - Reports that a new note was placed; receives no arguments.
  * @param props.onEditNote - Receives the identifier of the note requested for editing.
  * @param [props.editRequest] - Optional external edit request; null means no request.
  * @param props.editRequest.type - Kind of element requested for editing.
@@ -289,6 +291,7 @@ function GraphEditor({
    selected,
    onSelect,
    onChange,
+   onNotePlaced,
    onEditNote,
    editRequest,
    onEditComplete,
@@ -984,6 +987,7 @@ function GraphEditor({
          };
          onChange({ ...machine, notes: [...machine.notes, note] });
          onSelect([note.id]);
+         onNotePlaced?.();
          onEditNote(note.id);
       } else if (tool === 'transition') setTransitionFrom(null);
       else if (tool === 'select') {

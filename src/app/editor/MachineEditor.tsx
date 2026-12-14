@@ -91,6 +91,7 @@ export function MachineEditor({
                   selected={selected}
                   onSelect={setSelected}
                   onChange={change}
+                  onNotePlaced={() => toggleTool('select')}
                   onEditNote={(id) => setDialog({ type: 'note', id })}
                   activeStates={activeStates}
                   activeTransition={activeTransition}
